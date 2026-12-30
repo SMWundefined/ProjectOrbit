@@ -1,19 +1,21 @@
 ---
-// Reusable vertical timeline.
+// Yggdrasil — the timeline as one world tree across two sections.
 //
-// The spine is a gently curved SVG path (never a straight wire), nodes
-// fire like neurons as entries enter the viewport, and a star travels
-// the spine tied to scroll — living the real stellar lifecycle as it
-// descends: NEBULA -> PROTOSTAR -> MAIN SEQUENCE -> RED GIANT -> CORE
-// COLLAPSE -> SUPERNOVA -> NEUTRON STAR (the remnant, pulsing) at the
-// end. Scroll back up and it un-lives it. IntersectionObserver + rAF,
-// no libraries.
+// Experience is the CROWN: a trunk rises through it and every role grows
+// a curved branch up and out to its node. Education is the ROOTS: the same
+// trunk continues down, and every degree's branch descends into the dark,
+// ending in fine root tendrils. Bullets are twigs: they light gold in turn
+// as an entry arrives. A role's headline bullets show; the rest wait in
+// "field notes", unfolding in place. Numbers read as instrument readouts.
+// IntersectionObserver + one ResizeObserver per tree half; no libraries.
 
 export interface TimelineItem {
   heading: string;
   subheading: string;
   period: string;
   bullets: string[];
+  /** more detail, folded under "field notes" */
+  notes?: string[];
   /** optional skill pills */
   tags?: string[];
 }
@@ -22,22 +24,51 @@ interface Props {
   items: TimelineItem[];
   /** unique per page — several timelines share one document */
   id: string;
+  /** crown: branches rise (career); roots: branches descend (foundations) */
+  variant: 'crown' | 'roots';
 }
-const { items, id } = Astro.props;
-const gradientId = `tl-spine-fade-${id}`;
+const { items, id, variant } = Astro.props;
+const gradientId = `tl-trunk-${id}`;
+
+// split a line into plain text and numeric readouts (42, 5,000+, 25%, 156k,
+// 1.30x); years and identifiers like SEV2 / Q3 stay plain
+const READOUT = /(?<![\w.])(\d[\d,.]*(?:\+|%|k|x)?)(?![\w%])/g;
+function readout(line: string): { text: string; metric: boolean }[] {
+  const parts: { text: string; metric: boolean }[] = [];
+  let last = 0;
+  for (const m of line.matchAll(READOUT)) {
+    const value = m[1];
+    if (/^(19|20)\d\d$/.test(value)) continue; // a year, not a measurement
+    if (m.index! > last) parts.push({ text: line.slice(last, m.index), metric: false });
+    parts.push({ text: value, metric: true });
+    last = m.index! + value.length;
+  }
+  if (last < line.length) parts.push({ text: line.slice(last), metric: false });
+  return parts;
+}
 ---
 
-<div class="tl-wrap">
-  <svg class="tl-spine" aria-hidden="true" preserveAspectRatio="none">
+<div class={`tl-wrap tl-${variant}`} data-variant={variant}>
+  <svg class="tl-tree" aria-hidden="true" preserveAspectRatio="none">
     <defs>
-      <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="rgba(3,122,104,0)"></stop>
-        <stop offset="0.06" stop-color="rgba(3,122,104,0.5)"></stop>
-        <stop offset="0.94" stop-color="rgba(3,122,104,0.5)"></stop>
-        <stop offset="1" stop-color="rgba(3,122,104,0)"></stop>
-      </linearGradient>
+      {
+        variant === 'crown' ? (
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="rgba(3,122,104,0)" />
+            <stop offset="0.07" stop-color="rgba(3,122,104,0.45)" />
+            <stop offset="1" stop-color="rgba(3,122,104,0.62)" />
+          </linearGradient>
+        ) : (
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="rgba(3,122,104,0.62)" />
+            <stop offset="0.9" stop-color="rgba(3,122,104,0.35)" />
+            <stop offset="1" stop-color="rgba(3,122,104,0)" />
+          </linearGradient>
+        )
+      }
     </defs>
-    <path fill="none" stroke={`url(#${gradientId})`} stroke-width="1"></path>
+    <path class="tl-trunk" fill="none" stroke={`url(#${gradientId})`}></path>
+    <g class="tl-branches"></g>
   </svg>
 
   <ol class="timeline">
@@ -50,10 +81,28 @@ const gradientId = `tl-spine-fade-${id}`;
             <h3 class="tl-heading">{item.heading}</h3>
             <p class="tl-sub">{item.subheading}</p>
             <ul class="tl-bullets">
-              {item.bullets.map((b) => (
-                <li>{b}</li>
+              {item.bullets.map((b, k) => (
+                <li style={`--k: ${k}`}>
+                  {readout(b).map((p) => (p.metric ? <span class="tl-metric">{p.text}</span> : p.text))}
+                </li>
               ))}
             </ul>
+            {item.notes && item.notes.length > 0 && (
+              <details class="tl-notes">
+                <summary>
+                  <span class="tl-notes-sign" aria-hidden="true" />
+                  field notes
+                  <span class="tl-notes-count">{item.notes.length}</span>
+                </summary>
+                <ul class="tl-bullets">
+                  {item.notes.map((b, k) => (
+                    <li style={`--k: ${k}`}>
+                      {readout(b).map((p) => (p.metric ? <span class="tl-metric">{p.text}</span> : p.text))}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
             {item.tags && (
               <ul class="tl-tags">
                 {item.tags.map((t) => (
@@ -72,22 +121,57 @@ const gradientId = `tl-spine-fade-${id}`;
   .tl-wrap {
     position: relative;
     margin: 0 auto;
-    max-width: 56rem;
+    max-width: 58rem;
   }
 
-  .tl-spine {
+  .tl-tree {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     pointer-events: none;
+    overflow: visible;
+  }
+
+  .tl-trunk {
+    stroke-width: 1.6;
+    stroke-linecap: round;
+  }
+
+  /* branches draw themselves in when their entry arrives */
+  .tl-tree :global(.tl-branch) {
+    fill: none;
+    stroke: rgba(3, 122, 104, 0.6);
+    stroke-width: 1.25;
+    stroke-linecap: round;
+    stroke-dasharray: var(--len) var(--len);
+    stroke-dashoffset: var(--len);
+    transition:
+      stroke-dashoffset 900ms var(--retro-ease),
+      stroke 450ms ease;
+  }
+
+  .tl-tree :global(.tl-branch.lit) {
+    stroke-dashoffset: 0;
+  }
+
+  .tl-tree :global(.tl-branch.hot) {
+    stroke: rgba(201, 162, 39, 0.75);
+  }
+
+  /* the root tendrils under the last degree */
+  .tl-tree :global(.tl-tendril) {
+    fill: none;
+    stroke: rgba(3, 122, 104, 0.28);
+    stroke-width: 0.8;
+    stroke-linecap: round;
   }
 
   .timeline {
     position: relative;
     list-style: none;
     margin: 0;
-    padding: 1.6rem 0 2.4rem;
+    padding: 2rem 0 3rem;
   }
 
   /* ---- entries ----------------------------------------------------------- */
@@ -95,7 +179,7 @@ const gradientId = `tl-spine-fade-${id}`;
   .tl-entry {
     position: relative;
     width: 50%;
-    padding: 0 3.4rem 2.6rem;
+    padding: 0 3.8rem 3.6rem;
     opacity: 0;
     transition:
       opacity 700ms var(--retro-ease),
@@ -117,6 +201,7 @@ const gradientId = `tl-spine-fade-${id}`;
     transform: none;
   }
 
+  /* the node is the branch tip: a bud on the crown, a seed in the roots */
   .tl-node {
     position: absolute;
     top: 0.45rem;
@@ -132,12 +217,9 @@ const gradientId = `tl-spine-fade-${id}`;
       transform var(--retro-dur) var(--retro-ease);
   }
 
-  .tl-left .tl-node {
-    right: -4.5px;
-  }
-
-  .tl-right .tl-node {
-    left: -4.5px;
+  .tl-roots .tl-node {
+    border-radius: 2px;
+    transform: rotate(45deg);
   }
 
   .tl-entry.in-view .tl-node {
@@ -156,14 +238,6 @@ const gradientId = `tl-spine-fade-${id}`;
     color: var(--retro-gray);
     white-space: nowrap;
     transition: color var(--retro-dur-fast) ease;
-  }
-
-  .tl-left .tl-period {
-    left: calc(100% + 3.4rem);
-  }
-
-  .tl-right .tl-period {
-    right: calc(100% + 3.4rem);
   }
 
   .tl-heading {
@@ -188,16 +262,17 @@ const gradientId = `tl-spine-fade-${id}`;
   }
 
   .tl-sub {
-    font-size: 0.78rem;
+    font-size: 0.74rem;
     text-transform: uppercase;
     letter-spacing: 0.18em;
+    line-height: 1.7;
     color: var(--retro-accent);
-    margin-bottom: 0.9rem;
+    margin-bottom: 1rem;
     transition: letter-spacing 450ms var(--retro-ease);
   }
 
   /* whole-entry hover: period golds, heading underlines, node surges,
-     subheading stretches a breath — the entry wakes up */
+     its branch turns gold — the entry wakes up */
   .tl-entry:hover .tl-period {
     color: #c9a227;
   }
@@ -207,15 +282,17 @@ const gradientId = `tl-spine-fade-${id}`;
   }
 
   .tl-entry:hover .tl-sub {
-    letter-spacing: 0.24em;
+    letter-spacing: 0.22em;
   }
 
   .tl-entry:hover .tl-node {
-    transform: scale(1.45);
+    scale: 1.45;
     box-shadow:
       var(--retro-glow-soft),
       0 0 14px rgba(201, 162, 39, 0.25);
   }
+
+  /* ---- twigs (bullets) --------------------------------------------------- */
 
   .tl-bullets {
     list-style: none;
@@ -223,36 +300,145 @@ const gradientId = `tl-spine-fade-${id}`;
     margin: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.45rem;
+    gap: 0.55rem;
   }
 
   .tl-bullets li {
     font-size: 0.92rem;
-    line-height: 1.6;
+    line-height: 1.65;
     color: var(--retro-text-muted);
-    padding-left: 1.1rem;
+    padding-left: 1.2rem;
     position: relative;
   }
 
+  /* a twig: a short hairline that grows and flashes gold as it is read */
   .tl-bullets li::before {
     content: '';
     position: absolute;
     left: 0;
-    top: 0.72em;
-    width: 9px;
+    top: 0.78em;
+    width: 10px;
     height: 1px;
     background: linear-gradient(90deg, var(--retro-accent), transparent);
+    transform-origin: left;
     transition: width var(--retro-dur-fast) ease;
   }
 
-  .tl-entry:hover .tl-bullets li::before {
-    width: 14px;
+  .tl-entry.in-view .tl-bullets li::before {
+    animation: tl-twig 1100ms var(--retro-ease) backwards;
+    animation-delay: calc(350ms + var(--k) * 140ms);
   }
+
+  @keyframes tl-twig {
+    0% {
+      transform: scaleX(0);
+    }
+    45% {
+      transform: scaleX(1.5);
+      background: linear-gradient(90deg, #e6c65c, transparent);
+    }
+    100% {
+      transform: scaleX(1);
+    }
+  }
+
+  .tl-entry:hover .tl-bullets li::before {
+    width: 15px;
+  }
+
+  /* numbers read like instrument readouts */
+  .tl-metric {
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 0.86em;
+    letter-spacing: 0.02em;
+    color: #d8b64a;
+  }
+
+  /* ---- field notes ------------------------------------------------------- */
+
+  .tl-notes {
+    margin-top: 0.85rem;
+  }
+
+  .tl-notes summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    list-style: none;
+    cursor: pointer;
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--retro-accent);
+    transition: color var(--retro-dur-fast) ease;
+  }
+
+  .tl-notes summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .tl-notes summary:hover,
+  .tl-notes summary:focus-visible {
+    color: #c9a227;
+    outline: none;
+  }
+
+  /* a plus that turns to a minus */
+  .tl-notes-sign {
+    position: relative;
+    width: 9px;
+    height: 9px;
+  }
+
+  .tl-notes-sign::before,
+  .tl-notes-sign::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 4px;
+    width: 9px;
+    height: 1px;
+    background: currentColor;
+    transition: transform var(--retro-dur) var(--retro-ease);
+  }
+
+  .tl-notes-sign::after {
+    transform: rotate(90deg);
+  }
+
+  .tl-notes[open] .tl-notes-sign::after {
+    transform: rotate(0deg);
+  }
+
+  .tl-notes-count {
+    color: var(--retro-gray);
+  }
+
+  .tl-notes[open] > .tl-bullets {
+    margin-top: 0.8rem;
+    padding-top: 0.8rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .tl-notes[open] > .tl-bullets li {
+    animation: tl-unfold 500ms var(--retro-ease) backwards;
+    animation-delay: calc(var(--k) * 60ms);
+  }
+
+  @keyframes tl-unfold {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+
+  /* ---- pills ------------------------------------------------------------- */
 
   .tl-tags {
     list-style: none;
     padding: 0;
-    margin: 1.1rem 0 0;
+    margin: 1.2rem 0 0;
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
@@ -276,14 +462,14 @@ const gradientId = `tl-spine-fade-${id}`;
     color: #c9a227;
   }
 
-  /* ---- mobile: single column, spine on the left ----------------------- */
+  /* ---- mobile: single column, trunk on the left ------------------------ */
   @media (max-width: 768px) {
     .tl-entry,
     .tl-left,
     .tl-right {
       width: 100%;
       left: 0;
-      padding: 0 0 3.4rem 2.4rem;
+      padding: 0 0 3.6rem 2.6rem;
       transform: translateY(20px);
     }
 
@@ -293,92 +479,131 @@ const gradientId = `tl-spine-fade-${id}`;
       display: block;
       margin-bottom: 0.4rem;
     }
-
-    .tl-star-label {
-      transform: translate(12px, -50%);
-    }
   }
 </style>
 
 <script>
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const SVG_NS = 'http://www.w3.org/2000/svg';
 
-  // ---- entry reveal -------------------------------------------------------
-  const entries = document.querySelectorAll('.tl-entry');
-  if (reducedMotion) {
-    entries.forEach((entry) => entry.classList.add('in-view'));
-  } else {
-    const observer = new IntersectionObserver(
-      (observed) => {
-        for (const o of observed) {
-          if (o.isIntersecting) {
-            o.target.classList.add('in-view');
-            observer.unobserve(o.target);
-          }
-        }
-      },
-      { threshold: 0.25, rootMargin: '0px 0px -8% 0px' }
-    );
-    entries.forEach((entry) => observer.observe(entry));
-  }
-
-  // ---- curved spine: pin nodes and periods onto the sine ------------------
-  // One page can hold several timelines (experience, education): each wrap
-  // lays itself out, and re-lays only when its own box changes size.
   document.querySelectorAll<HTMLElement>('.tl-wrap').forEach((wrap) => {
-    const spinePath = wrap.querySelector<SVGPathElement>('.tl-spine path');
-    if (!spinePath) return;
-    const mobile = () => window.innerWidth <= 768;
+    const trunk = wrap.querySelector<SVGPathElement>('.tl-trunk');
+    const branchLayer = wrap.querySelector<SVGGElement>('.tl-branches');
+    if (!trunk || !branchLayer) return;
+    const roots = wrap.dataset.variant === 'roots';
+    const entries = Array.from(wrap.querySelectorAll<HTMLElement>('.tl-entry'));
+    const mobile = (): boolean => window.innerWidth <= 768;
     let W = 0;
     let H = 0;
 
-    // the curve: a slow sine sway around the spine axis
-    const curveX = (y: number): number => {
+    // the trunk: a slow organic sway around the axis. The sway fades to
+    // zero at both ends, so the crown's base and the roots' top meet the
+    // bridge behind the Education heading exactly — one unbroken tree.
+    const trunkX = (y: number): number => {
       const cx = mobile() ? 6 : W / 2;
-      const amp = mobile() ? 5 : 16;
-      return cx + amp * Math.sin(y * 0.006 + 1.4);
+      const amp = mobile() ? 3 : 8;
+      const envelope = H > 0 ? Math.sin((Math.PI * y) / H) : 0;
+      return cx + amp * envelope * Math.sin(y * 0.0045 + (roots ? 2.6 : 1.4));
     };
 
+    const branches: SVGPathElement[] = [];
+
     function layout(): void {
-      W = wrap!.clientWidth;
-      H = wrap!.clientHeight;
-      const svg = spinePath!.ownerSVGElement!;
+      W = wrap.clientWidth;
+      H = wrap.clientHeight;
+      const svg = trunk!.ownerSVGElement!;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
 
-      // build the path in 24px steps
-      let d = `M ${curveX(0).toFixed(1)} 0`;
-      for (let y = 24; y <= H; y += 24) {
-        d += ` L ${curveX(y).toFixed(1)} ${y.toFixed(1)}`;
-      }
-      spinePath!.setAttribute('d', d);
+      let d = `M ${trunkX(0).toFixed(1)} 0`;
+      for (let y = 20; y < H; y += 20) d += ` L ${trunkX(y).toFixed(1)} ${y.toFixed(1)}`;
+      d += ` L ${trunkX(H).toFixed(1)} ${H.toFixed(1)}`; // always reach the joint
+      trunk!.setAttribute('d', d);
 
-      // pin each node onto the curve at its own height, and align the
-      // floating period to its node — vertically centered, fixed gap
       const wrapRect = wrap.getBoundingClientRect();
-      wrap.querySelectorAll<HTMLElement>('.tl-entry').forEach((li) => {
+      const reach = mobile() ? 20 : 44; // how far a branch tip leaves the trunk
+      const rise = mobile() ? 30 : 76; // how far along the trunk it springs from
+
+      branchLayer!.replaceChildren();
+      branches.length = 0;
+      entries.forEach((li) => {
         const node = li.querySelector<HTMLElement>('.tl-node');
         if (!node) return;
         const liRect = li.getBoundingClientRect();
-        const nodeY = liRect.top - wrapRect.top + 11;
-        const x = curveX(nodeY) - (liRect.left - wrapRect.left);
-        node.style.left = `${(x - 4.5).toFixed(1)}px`;
+        const tipY = liRect.top - wrapRect.top + 11;
+        const side = mobile() || li.classList.contains('tl-right') ? 1 : -1;
+        const tipX = trunkX(tipY) + side * reach;
+        // crown branches spring from lower on the trunk and rise to the tip;
+        // roots leave from higher up and descend to it
+        const fromY = roots ? tipY - rise : tipY + rise;
+        const fromX = trunkX(fromY);
+        const path = document.createElementNS(SVG_NS, 'path');
+        path.setAttribute('class', 'tl-branch');
+        path.setAttribute(
+          'd',
+          `M ${fromX.toFixed(1)} ${fromY.toFixed(1)} C ${fromX.toFixed(1)} ${(fromY + (tipY - fromY) * 0.55).toFixed(1)}, ${(fromX + side * reach * 0.35).toFixed(1)} ${tipY.toFixed(1)}, ${tipX.toFixed(1)} ${tipY.toFixed(1)}`
+        );
+        branchLayer!.appendChild(path);
+        path.style.setProperty('--len', path.getTotalLength().toFixed(1));
+        if (li.classList.contains('in-view')) path.classList.add('lit');
+        branches.push(path);
+
+        // the node sits on the branch tip
+        node.style.left = `${(tipX - (liRect.left - wrapRect.left) - 4.5).toFixed(1)}px`;
         node.style.right = 'auto';
 
+        // the period floats on the trunk's other side, level with the node
         const period = li.querySelector<HTMLElement>('.tl-period');
         if (period && !mobile()) {
           const nodeCenterY = node.offsetTop + 4.5;
           period.style.top = `${(nodeCenterY - period.offsetHeight / 2).toFixed(1)}px`;
           period.style.right = 'auto';
-          if (li.classList.contains('tl-left')) {
-            period.style.left = `${(x + 24).toFixed(1)}px`;
-          } else {
-            period.style.left = `${(x - 28 - period.offsetWidth).toFixed(1)}px`;
-          }
+          const tx = trunkX(tipY) - (liRect.left - wrapRect.left);
+          period.style.left =
+            side < 0 ? `${(tx + 26).toFixed(1)}px` : `${(tx - 30 - period.offsetWidth).toFixed(1)}px`;
         }
       });
+
+      // under the last degree, the roots spread into the dark
+      if (roots) {
+        const baseY = H * 0.86;
+        const bx = trunkX(baseY);
+        const spread = mobile() ? [12, 22] : [-70, -36, -14, 16, 40, 78];
+        for (const dx of spread) {
+          const p = document.createElementNS(SVG_NS, 'path');
+          p.setAttribute('class', 'tl-tendril');
+          p.setAttribute(
+            'd',
+            `M ${bx.toFixed(1)} ${baseY.toFixed(1)} C ${bx.toFixed(1)} ${(baseY + 28).toFixed(1)}, ${(bx + dx * 0.6).toFixed(1)} ${(baseY + 22).toFixed(1)}, ${(bx + dx).toFixed(1)} ${(H - 4).toFixed(1)}`
+          );
+          branchLayer!.appendChild(p);
+        }
+      }
     }
 
-    // coalesce bursts (window resize, fonts, reveal transitions) into one
+    // ---- arrival: the entry fades in, its branch draws, its twigs light --
+    entries.forEach((li, i) => {
+      li.addEventListener('pointerenter', () => branches[i]?.classList.add('hot'));
+      li.addEventListener('pointerleave', () => branches[i]?.classList.remove('hot'));
+    });
+
+    if (reducedMotion) {
+      entries.forEach((li) => li.classList.add('in-view'));
+    } else {
+      const io = new IntersectionObserver(
+        (observed) => {
+          for (const o of observed) {
+            if (!o.isIntersecting) continue;
+            o.target.classList.add('in-view');
+            branches[entries.indexOf(o.target as HTMLElement)]?.classList.add('lit');
+            io.unobserve(o.target);
+          }
+        },
+        { threshold: 0.2, rootMargin: '0px 0px -8% 0px' }
+      );
+      entries.forEach((li) => io.observe(li));
+    }
+
+    // coalesce bursts (window resize, fonts, field notes unfolding) into one
     // layout per frame — layout() forces reflow, so never run it in a loop
     let pending = 0;
     let lastW = -1;
@@ -392,13 +617,13 @@ const gradientId = `tl-spine-fade-${id}`;
     };
 
     layout();
+    if (reducedMotion) branches.forEach((b) => b.classList.add('lit'));
     new ResizeObserver(() => {
       if (wrap.clientWidth === lastW && wrap.clientHeight === lastH) return;
       lastW = wrap.clientWidth;
       lastH = wrap.clientHeight;
       schedule();
     }).observe(wrap);
-    // re-run once everything has settled (fonts, late layout)
     window.addEventListener('load', schedule);
   });
 </script>

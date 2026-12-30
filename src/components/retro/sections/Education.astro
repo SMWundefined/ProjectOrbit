@@ -13,15 +13,36 @@ const items: TimelineItem[] = content.education.map((entry) => ({
 ---
 
 <section id="education" class="relative">
-  <div class="px-8 pt-24 pb-6 sm:px-16 lg:pt-28">
-    <div class="mx-auto max-w-4xl">
+  <div class="relative px-8 pt-24 pb-6 sm:px-16 lg:pt-28">
+    <!-- the trunk passing behind the heading, from crown to roots -->
+    <span class="tree-bridge" aria-hidden="true"></span>
+    <div class="relative mx-auto max-w-4xl">
       <p class="page-kicker mb-4 text-xs uppercase">03 — the foundations</p>
       <h2 class="page-title">Education</h2>
     </div>
   </div>
 
   <div class="px-6 pb-16 sm:px-12">
-    <Timeline items={items} id="education" />
+    <Timeline items={items} id="education" variant="roots" />
   </div>
 </section>
 
+<style>
+  /* exactly the trunk's stroke and colour where crown meets roots */
+  .tree-bridge {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 1.6px;
+    transform: translateX(-50%);
+    background: rgba(3, 122, 104, 0.62);
+    pointer-events: none;
+  }
+
+  @media (max-width: 768px) {
+    .tree-bridge {
+      display: none;
+    }
+  }
+</style>

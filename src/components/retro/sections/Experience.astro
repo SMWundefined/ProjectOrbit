@@ -9,6 +9,7 @@ const items: TimelineItem[] = content.experience.map((entry) => ({
   subheading: `${entry.company} · ${entry.location}`,
   period: entry.period,
   bullets: entry.achievements,
+  notes: entry.notes,
   tags: entry.skills,
 }));
 ---
@@ -21,8 +22,9 @@ const items: TimelineItem[] = content.experience.map((entry) => ({
     </div>
   </div>
 
-  <div class="px-6 pb-16 sm:px-12">
-    <Timeline items={items} id="experience" />
+  <!-- the crown of the tree; its trunk runs on into Education's roots -->
+  <div class="px-6 sm:px-12">
+    <Timeline items={items} id="experience" variant="crown" />
   </div>
 </section>
 
