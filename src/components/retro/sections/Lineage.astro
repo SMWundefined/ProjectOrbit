@@ -1,0 +1,1476 @@
+---
+// The foundations and the work — Education and Experience as one chapter,
+// told in the order they happened, beside a star chart of the same story.
+// Each degree and role is an atom-like star (orbits by tenure) ringed by
+// satellites, one per accomplishment. A comet draws the constellation as
+// you read; the current star sits under a glass loupe, and the entry being
+// read glows its measurements. Hover a star to find its entry, click to
+// glide there. On phones the chart becomes a pinned strip of stars.
+import { content } from '../../../data/retro-content';
+import { readout, tenureYears } from '../../../lib/readout';
+import { buildChart, type ChartStop } from '../constellation/chart';
+
+// story order: oldest first, so the comet only ever travels forward
+const education = [...content.education].reverse().map((e, i) => ({
+  id: `edu-${i}`,
+  heading: e.title,
+  sub: `${e.institution} · ${e.location}`,
+  period: e.period,
+  bullets: e.details,
+  notes: [] as string[],
+  tags: [] as string[],
+  short: shortDegree(e.title),
+}));
+const experience = [...content.experience].reverse().map((e, i) => ({
+  id: `exp-${i}`,
+  heading: e.role,
+  sub: `${e.company} · ${e.location}`,
+  period: e.period,
+  bullets: e.achievements,
+  notes: e.notes ?? [],
+  tags: e.skills,
+  short: e.company.startsWith('Meta') ? e.role.replace('Site Reliability Engineer', 'SRE') : e.company,
+}));
+
+function shortDegree(title: string): string {
+  if (/ph\.?d/i.test(title)) return 'Ph.D.';
+  if (/master/i.test(title)) return 'M.S.';
+  if (/bachelor/i.test(title)) return 'B.Tech';
+  return title;
+}
+
+const startYear = (period: string): string => period.match(/(19|20)\d\d/)?.[0] ?? '';
+const hasMetric = (line: string): boolean => readout(line).some((p) => p.metric);
+const toStop = (x: (typeof education)[number], cluster: 'edu' | 'exp'): ChartStop => {
+  const all = [...x.bullets, ...x.notes];
+  return {
+    id: x.id,
+    label: x.short,
+    year: startYear(x.period),
+    tenure: tenureYears(x.period),
+    points: all.length,
+    metrics: all.filter(hasMetric).length,
+    cluster,
+  };
+};
+const chart = buildChart([...education.map((e) => toStop(e, 'edu')), ...experience.map((e) => toStop(e, 'exp'))]);
+const stops = [...education, ...experience];
+
+// the camera starts on the Enlightenment Saga (the script takes over from there)
+const ASPECT = 1.28; // panel height / width, near enough for first paint
+const eduSys = chart.systems.find((x) => x.id === 'edu') ?? chart.systems[0];
+const vb = (f: { cx: number; cy: number; w: number }): string =>
+  `${(f.cx - f.w / 2).toFixed(1)} ${(f.cy - (f.w * ASPECT) / 2).toFixed(1)} ${f.w.toFixed(1)} ${(f.w * ASPECT).toFixed(1)}`;
+const frames = {
+  edu: eduSys.frame,
+  exp: (chart.systems.find((x) => x.id === 'exp') ?? eduSys).frame,
+  map: chart.overview,
+};
+const lastEdu = chart.stars.filter((x) => x.cluster === 'edu').at(-1);
+const firstExp = chart.stars.find((x) => x.cluster === 'exp');
+
+// the phone strip: the same story in one row — degrees, a gap, then roles
+const STRIP_W = 340;
+const stripStars = stops.map((s, i) => {
+  const isEdu = i < education.length;
+  const step = (STRIP_W - 60) / (stops.length - 1 + 0.8);
+  const x = 22 + i * step + (isEdu ? 0 : step * 0.8);
+  const y = 26 + (i % 2 === 0 ? -5 : 5);
+  return { id: s.id, x, y, label: `${startYear(s.period)} · ${s.short}` };
+});
+const stripCum = [0];
+for (let i = 1; i < stripStars.length; i++) {
+  stripCum.push(stripCum[i - 1] + Math.hypot(stripStars[i].x - stripStars[i - 1].x, stripStars[i].y - stripStars[i - 1].y));
+}
+const stripTotal = stripCum[stripCum.length - 1] || 1;
+const stripPath = `M ${stripStars.map((s) => `${s.x.toFixed(1)} ${s.y.toFixed(1)}`).join(' L ')}`;
+const chapters = [
+  { id: 'education', kicker: '02 — the foundations', title: 'Education', entries: education },
+  { id: 'experience', kicker: '03 — the work', title: 'Experience', entries: experience },
+];
+---
+
+<div class="lineage">
+  <div class="lineage-text">
+    <!-- phones: the constellation as a pinned strip; tap a star to jump -->
+    <nav class="cs-strip" aria-label="Education and experience, in order">
+      <svg viewBox={`0 0 ${STRIP_W} 52`} preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <radialGradient id="cs-strip-halo">
+            <stop offset="0" stop-color="rgba(255,240,205,0.95)" />
+            <stop offset="0.3" stop-color="rgba(232,176,75,0.5)" />
+            <stop offset="1" stop-color="rgba(201,162,39,0)" />
+          </radialGradient>
+        </defs>
+        <path class="cs-road cs-strip-line" d={stripPath} />
+        <path class="cs-trail" d={stripPath} />
+        {
+          stripStars.map((s, i) => (
+            <a href={`#${s.id}`} class="cs-star cs-mini" data-stop={s.id} data-t={(stripCum[i] / stripTotal).toFixed(4)} aria-label={s.label}>
+              <circle class="cs-hit" cx={s.x.toFixed(1)} cy={s.y.toFixed(1)} r="13" />
+              <circle class="cs-nucleus" cx={s.x.toFixed(1)} cy={s.y.toFixed(1)} r="3" />
+            </a>
+          ))
+        }
+        {
+          (() => {
+            const a = stripStars[education.length - 1];
+            const b = stripStars[education.length];
+            return a && b ? (
+              <g class="cs-portal-mini" transform={`translate(${((a.x + b.x) / 2).toFixed(1)} 26)`}>
+                <ellipse rx="6" ry="9" />
+                <ellipse rx="3" ry="5" />
+              </g>
+            ) : null;
+          })()
+        }
+        <g class="cs-comet">
+          <circle r="11" fill="url(#cs-strip-halo)" />
+          <circle class="cs-comet-core" r="2.2" />
+        </g>
+      </svg>
+      <p class="cs-strip-caption" aria-live="polite"></p>
+    </nav>
+    {
+      chapters.map((ch) => (
+        <section id={ch.id} class="lg-chapter">
+          <header class="lg-head">
+            <p class="page-kicker mb-4 text-xs uppercase">{ch.kicker}</p>
+            <h2 class="page-title">{ch.title}</h2>
+          </header>
+          {ch.entries.map((e) => (
+            <article class="lg-entry" id={e.id} data-stop={e.id}>
+              <p class="lg-period">
+                <span class="lg-mark" aria-hidden="true" />
+                {e.period}
+              </p>
+              <h3 class="lg-heading">{e.heading}</h3>
+              <p class="lg-sub">{e.sub}</p>
+              <ul class="lg-bullets">
+                {e.bullets.map((b) => (
+                  <li>{readout(b).map((p) => (p.metric ? <span class="lg-metric">{p.text}</span> : p.text))}</li>
+                ))}
+              </ul>
+              {e.notes.length > 0 && (
+                <details class="lg-notes">
+                  <summary>
+                    <span class="lg-notes-sign" aria-hidden="true" />
+                    field notes
+                    <span class="lg-notes-count">{e.notes.length}</span>
+                  </summary>
+                  <ul class="lg-bullets">
+                    {e.notes.map((b) => (
+                      <li>{readout(b).map((p) => (p.metric ? <span class="lg-metric">{p.text}</span> : p.text))}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+              {e.tags.length > 0 && (
+                <ul class="lg-tags">
+                  {e.tags.map((t) => (
+                    <li>{t}</li>
+                  ))}
+                </ul>
+              )}
+            </article>
+          ))}
+        </section>
+      ))
+    }
+    <!-- the finale: the camera pulls out to the whole map while this holds -->
+    <div class="lg-epilogue">
+      <p class="page-kicker mb-4 text-xs uppercase">the map so far</p>
+      <p class="lg-epilogue-line">
+        Two sagas, {stops.length} stars, one crossing — {startYear(stops[0]?.period ?? '')} to now.
+      </p>
+    </div>
+  </div>
+
+    <aside
+      class="lineage-chart"
+      aria-label="Star chart of the same story"
+      data-frames={JSON.stringify(frames)}
+      data-portal-in={lastEdu ? JSON.stringify({ cx: lastEdu.x, cy: lastEdu.y }) : ''}
+      data-portal-out={firstExp ? JSON.stringify({ cx: firstExp.x, cy: firstExp.y }) : ''}
+    >
+    <!-- the stage tilts in 3D toward the cursor; the map inside breathes -->
+    <div class="cs-stage">
+    <svg class="cs" viewBox={vb(eduSys.frame)} preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <radialGradient id="cs-neb-edu">
+          <stop offset="0" stop-color="rgba(3,122,104,0.22)" />
+          <stop offset="0.6" stop-color="rgba(0,52,45,0.08)" />
+          <stop offset="1" stop-color="rgba(0,0,0,0)" />
+        </radialGradient>
+        <radialGradient id="cs-neb-exp">
+          <stop offset="0" stop-color="rgba(201,162,39,0.13)" />
+          <stop offset="0.55" stop-color="rgba(3,122,104,0.08)" />
+          <stop offset="1" stop-color="rgba(0,0,0,0)" />
+        </radialGradient>
+        <radialGradient id="cs-comet-halo">
+          <stop offset="0" stop-color="rgba(255,240,205,0.95)" />
+          <stop offset="0.3" stop-color="rgba(232,176,75,0.5)" />
+          <stop offset="1" stop-color="rgba(201,162,39,0)" />
+        </radialGradient>
+        <radialGradient id="cs-glass" cx="0.35" cy="0.3" r="0.8">
+          <stop offset="0" stop-color="rgba(255,255,255,0.1)" />
+          <stop offset="0.6" stop-color="rgba(255,255,255,0.025)" />
+          <stop offset="1" stop-color="rgba(255,255,255,0.06)" />
+        </radialGradient>
+        <filter id="cs-glow" x="-100%" y="-100%" width="300%" height="300%">
+          <feGaussianBlur stdDeviation="2.2" result="b" />
+          <feMerge>
+            <feMergeNode in="b" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+
+      <!-- far: nebulae and dust -->
+      <g class="cs-layer" data-depth="0.35">
+        {chart.nebulae.map((n) => (
+          <ellipse class="cs-nebula" cx={n.x.toFixed(1)} cy={n.y.toFixed(1)} rx={n.rx.toFixed(1)} ry={n.ry.toFixed(1)} fill={`url(#cs-neb-${n.cluster})`} />
+        ))}
+        <g class="cs-dust">
+          {chart.dust.map((d) => (
+            <circle cx={d.x.toFixed(1)} cy={d.y.toFixed(1)} r={d.r.toFixed(2)} style={`--d: ${d.d.toFixed(2)}s`} />
+          ))}
+        </g>
+      </g>
+
+      <!-- mid: the galaxy map — a sector grid, and each system's astrolabe -->
+      <g class="cs-layer" data-depth="0.6">
+        <g class="cs-grid">
+          {Array.from({ length: Math.floor(chart.width / 140) + 1 }, (_, i) => (
+            <line x1={i * 140} x2={i * 140} y1="0" y2={chart.height} />
+          ))}
+          {Array.from({ length: Math.floor(chart.height / 140) + 1 }, (_, i) => (
+            <line y1={i * 140} y2={i * 140} x1="0" x2={chart.width} />
+          ))}
+        </g>
+        {chart.systems.map((sys) => (
+          <g class={`cs-system cs-system-${sys.id}`}>
+            <g class="cs-astrolabe">
+              {sys.rings.map((r) => (
+                <circle cx={sys.cx.toFixed(1)} cy={sys.cy.toFixed(1)} r={r} />
+              ))}
+              <line x1={sys.cx} x2={sys.cx} y1={sys.cy - sys.bezel} y2={sys.cy + sys.bezel} />
+              <line x1={sys.cx - sys.bezel} x2={sys.cx + sys.bezel} y1={sys.cy} y2={sys.cy} />
+            </g>
+            <g class="cs-bezel" style={`transform-origin: ${sys.cx.toFixed(1)}px ${sys.cy.toFixed(1)}px`}>
+              {Array.from({ length: 120 }, (_, i) => {
+                const a = (i / 120) * Math.PI * 2;
+                const r0 = sys.bezel;
+                const r1 = r0 + (i % 10 === 0 ? 16 : i % 5 === 0 ? 10 : 6);
+                return (
+                  <line
+                    class={i % 10 === 0 ? 'cs-tick cs-tick-major' : 'cs-tick'}
+                    x1={(sys.cx + Math.cos(a) * r0).toFixed(1)}
+                    y1={(sys.cy + Math.sin(a) * r0).toFixed(1)}
+                    x2={(sys.cx + Math.cos(a) * r1).toFixed(1)}
+                    y2={(sys.cy + Math.sin(a) * r1).toFixed(1)}
+                  />
+                );
+              })}
+            </g>
+            <text class="cs-sys-label" x={(sys.cx - sys.bezel).toFixed(1)} y={(sys.cy - sys.bezel - 22).toFixed(1)}>
+              <tspan class="cs-sys-num">{sys.saga}</tspan>
+              <tspan dx="10">{sys.name}</tspan>
+              <tspan class="cs-sys-span" dx="10">{sys.span}</tspan>
+            </text>
+          </g>
+        ))}
+      </g>
+
+      <!-- near: the constellation, its stars, the loupe and the comet -->
+      <g class="cs-layer" data-depth="1">
+        {chart.figureEdges.map((d) => <path class="cs-figure" d={d} />)}
+        <path class="cs-road" d={chart.path} />
+        <path class="cs-trail" d={chart.path} />
+        <!-- the hyperlane between the systems: cut into dots, over line and trail -->
+        {chart.leap && <path class="cs-leap" d={chart.leap} />}
+
+        {chart.stars.map((s) => (
+          <g class={`cs-star cs-${s.cluster}`} data-stop={s.id} data-t={s.t.toFixed(4)} data-x={s.x.toFixed(1)} data-y={s.y.toFixed(1)} transform={`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`} tabindex="0" role="button" aria-label={`${s.year} ${s.label}`}>
+            <!-- the body swells on hover; the label stays put -->
+            <g class="cs-body">
+            <g class="cs-sats">
+              {s.sats.map((p) => (
+                <circle class={p.gold ? 'cs-sat cs-sat-gold' : 'cs-sat'} cx={(p.x - s.x).toFixed(1)} cy={(p.y - s.y).toFixed(1)} r={p.r.toFixed(2)} />
+              ))}
+            </g>
+            {s.orbits.map((o) => (
+              <g transform={`rotate(${o.tilt})`}>
+                <ellipse class="cs-orbit" rx={o.rx.toFixed(1)} ry={o.ry.toFixed(1)} />
+                <circle class="cs-electron" r="1.25">
+                  <animateMotion
+                    dur={`${o.period.toFixed(1)}s`}
+                    repeatCount="indefinite"
+                    path={`M ${o.rx.toFixed(1)} 0 A ${o.rx.toFixed(1)} ${o.ry.toFixed(1)} 0 1 1 ${(-o.rx).toFixed(1)} 0 A ${o.rx.toFixed(1)} ${o.ry.toFixed(1)} 0 1 1 ${o.rx.toFixed(1)} 0`}
+                  />
+                </circle>
+              </g>
+            ))}
+            <circle class="cs-nucleus" r={s.r.toFixed(2)} />
+            </g>
+            <circle class="cs-hit" r={(s.orbits[s.orbits.length - 1].rx + 10).toFixed(1)} />
+            <text class="cs-label" x={(s.side * (s.orbits[s.orbits.length - 1].rx + 14)).toFixed(1)} y="4" text-anchor={s.side > 0 ? 'start' : 'end'}>
+              <tspan class="cs-year">{s.year}</tspan>
+              <tspan dx="6">{s.label}</tspan>
+            </text>
+          </g>
+        ))}
+
+        <g class="cs-loupe" style={`transform: translate(${chart.stars[0].x.toFixed(1)}px, ${chart.stars[0].y.toFixed(1)}px)`}>
+          <circle class="cs-glass" r="34" />
+          <path class="cs-sheen" d="M -24 -14 A 28 28 0 0 1 -6 -27" />
+        </g>
+        <g class="cs-comet">
+          <circle r="20" fill="url(#cs-comet-halo)" />
+          <circle class="cs-comet-core" r="2.6" filter="url(#cs-glow)" />
+        </g>
+      </g>
+    </svg>
+    </div>
+
+    <!-- the wormhole: screen-space rings and hyperspace streaks, shown only
+         while the reader crosses from one saga to the next -->
+    <div class="cs-warp" aria-hidden="true">
+      <div class="cs-warp-streaks"></div>
+      {Array.from({ length: 9 }, (_, k) => <span class="cs-warp-ring" style={`--k: ${k}`} />)}
+      <div class="cs-warp-core"></div>
+    </div>
+  </aside>
+</div>
+
+<style>
+  /* ---- layout: text left, the chart pinned right ---------------------------- */
+
+  .lineage {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lineage-text {
+    padding: 0 1.6rem 4rem;
+  }
+
+  .lg-head {
+    padding: 5rem 0 2.4rem;
+  }
+
+  .lineage-chart {
+    display: none;
+  }
+
+  @media (min-width: 1024px) {
+    .lineage {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      max-width: 88rem;
+      margin: 0 auto;
+    }
+
+    /* keep clear of the life star's wall (it rides 4rem in, with its
+       label): the text never starts closer than 15rem to the viewport edge */
+    .lineage-text {
+      padding: 0 3rem 6rem max(7rem, calc(15rem - max(0rem, (100vw - 88rem) / 2)));
+    }
+
+    .lg-head {
+      padding: 6rem 0 2.4rem;
+    }
+
+    .lineage-chart {
+      display: block;
+      position: sticky;
+      top: 0;
+      height: 100dvh;
+      padding: 2vh 2rem 2vh 0;
+    }
+
+    .cs-strip {
+      display: none;
+    }
+  }
+
+  /* ---- the chart -------------------------------------------------------- */
+
+  /* the map lives in a window: clipped to its panel, with a soft vignette so
+     it fades like a holographic chart rather than ending at a hard edge */
+  .cs {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    -webkit-mask-image: radial-gradient(ellipse 54% 52% at 50% 50%, #000 62%, transparent 100%);
+    mask-image: radial-gradient(ellipse 54% 52% at 50% 50%, #000 62%, transparent 100%);
+  }
+
+  .lineage-chart {
+    overflow: hidden;
+    perspective: 1600px;
+  }
+
+  /* the stage: tilted in 3D by the script, like an instrument on a gimbal */
+  .cs-stage {
+    width: 100%;
+    height: 100%;
+    will-change: transform;
+  }
+
+  /* the map breathes — a slow, barely-there float, so it is never dead still */
+  .cs {
+    animation: cs-breathe 19s ease-in-out infinite;
+  }
+
+  @keyframes cs-breathe {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    50% {
+      transform: translate3d(0, -7px, 0) scale(1.014);
+    }
+  }
+
+  /* a star under the hand swells slowly and settles, heavy, not springy;
+     its satellites (below) bloom with it */
+  .cs-body {
+    transition: transform 1300ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .cs-star:hover .cs-body,
+  .cs-star:focus-visible .cs-body,
+  .cs-star.peer .cs-body {
+    transform: scale(1.18);
+  }
+
+  .cs-star.active .cs-body {
+    transform: scale(1.06);
+  }
+
+  .cs-star:hover.active .cs-body,
+  .cs-star.peer.active .cs-body {
+    transform: scale(1.2);
+  }
+
+  /* hairlines stay hairlines at every zoom: the camera magnifies the map,
+     never the pen */
+  .cs-orbit,
+  .cs-nucleus,
+  .cs-road,
+  .cs-trail,
+  .cs-figure,
+  .cs-leap,
+  .cs-grid line,
+  .cs-astrolabe circle,
+  .cs-astrolabe line,
+  .cs-tick,
+  .cs-glass,
+  .cs-sheen {
+    vector-effect: non-scaling-stroke;
+  }
+
+  /* mid-jump, names would balloon with the zoom: let them go dark */
+  .lineage-chart.is-warping .cs-label,
+  .lineage-chart.is-warping .cs-sys-label,
+  .lineage-chart.is-warping .cs-sats {
+    opacity: 0;
+  }
+
+  .cs-sys-label {
+    transition: opacity 400ms ease;
+  }
+
+  .cs-layer {
+    will-change: transform;
+  }
+
+  .cs-dust circle {
+    fill: #e9f4f1;
+    opacity: 0.22;
+    animation: cs-twinkle 6s ease-in-out infinite;
+    animation-delay: var(--d);
+  }
+
+  @keyframes cs-twinkle {
+    0%,
+    100% {
+      opacity: 0.12;
+    }
+    50% {
+      opacity: 0.6;
+    }
+  }
+
+  .cs-astrolabe circle,
+  .cs-astrolabe line {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.055);
+    stroke-width: 0.7;
+  }
+
+  .cs-astrolabe circle:nth-child(2) {
+    stroke-dasharray: 2 6;
+    stroke: rgba(3, 122, 104, 0.18);
+  }
+
+  /* the outer bezel turns once every four minutes, like a watch's */
+  .cs-bezel {
+    animation: cs-turn 240s linear infinite;
+  }
+
+  @keyframes cs-turn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .cs-tick {
+    stroke: rgba(255, 255, 255, 0.1);
+    stroke-width: 0.7;
+  }
+
+  .cs-tick-major {
+    stroke: rgba(201, 162, 39, 0.4);
+  }
+
+  .cs-grid line {
+    stroke: rgba(3, 122, 104, 0.07);
+    stroke-width: 0.8;
+  }
+
+  .cs-sys-label {
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 13px;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    fill: rgba(240, 226, 192, 0.75);
+  }
+
+  .cs-sys-num {
+    fill: #c9a227;
+  }
+
+  .cs-sys-span {
+    fill: rgba(255, 255, 255, 0.35);
+  }
+
+  /* the overview: labels small enough to need hiding, systems still named */
+  .lineage-chart.is-map .cs-label {
+    opacity: 0;
+  }
+
+  .cs-label {
+    transition:
+      fill 500ms ease,
+      opacity 500ms ease;
+  }
+
+  /* ---- the wormhole ------------------------------------------------------- */
+
+  .cs-warp {
+    --w: 0; /* intensity 0..1, driven by scroll */
+    --q: 0; /* crossing progress 0..1 */
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    opacity: var(--w);
+    visibility: hidden;
+    -webkit-mask-image: radial-gradient(ellipse 54% 52% at 50% 50%, #000 55%, transparent 100%);
+    mask-image: radial-gradient(ellipse 54% 52% at 50% 50%, #000 55%, transparent 100%);
+  }
+
+  .lineage-chart.is-warping .cs-warp {
+    visibility: visible;
+  }
+
+  /* hyperspace: starlight stretched into fine radial streaks */
+  .cs-warp-streaks {
+    position: absolute;
+    inset: -30%;
+    background: repeating-conic-gradient(
+      from calc(var(--q) * 40deg),
+      rgba(240, 226, 192, 0) 0deg 2.6deg,
+      rgba(240, 226, 192, 0.38) 2.6deg 2.78deg,
+      rgba(26, 165, 142, 0) 2.78deg 5.1deg,
+      rgba(26, 165, 142, 0.32) 5.1deg 5.24deg
+    );
+    -webkit-mask: radial-gradient(circle at center, transparent 6%, #000 22%, #000 46%, transparent 70%);
+    mask: radial-gradient(circle at center, transparent 6%, #000 22%, #000 46%, transparent 70%);
+    transform: scale(calc(0.7 + var(--w) * 0.7));
+  }
+
+  /* rings rushing past the viewer */
+  .cs-warp-ring {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 60vmin;
+    height: 60vmin;
+    margin: -30vmin 0 0 -30vmin;
+    border-radius: 9999px;
+    border: 1px solid rgba(232, 176, 75, 0.5);
+    box-shadow:
+      0 0 18px rgba(26, 165, 142, 0.25),
+      inset 0 0 18px rgba(26, 165, 142, 0.18);
+    /* each ring at its own depth (set by script); the crossing pushes them outward */
+    --depth: 0;
+    transform: scale(calc(0.02 + var(--depth) * var(--depth) * 2.4));
+    opacity: calc(1 - var(--depth));
+  }
+
+  .cs-warp-core {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 22vmin;
+    height: 22vmin;
+    margin: -11vmin 0 0 -11vmin;
+    border-radius: 9999px;
+    background: radial-gradient(circle, rgba(255, 246, 224, 0.95) 0%, rgba(232, 176, 75, 0.45) 30%, rgba(3, 122, 104, 0) 70%);
+    transform: scale(calc(0.4 + var(--w) * 1.2));
+  }
+
+  /* the phone strip's portal, pulsing while the comet crosses */
+  .cs-portal-mini ellipse {
+    fill: none;
+    stroke: rgba(26, 165, 142, 0.55);
+    stroke-width: 0.8;
+  }
+
+  .lineage.is-warping .cs-portal-mini ellipse {
+    stroke: #e8b04b;
+    animation: cs-portal-pulse 900ms ease-in-out infinite;
+  }
+
+  @keyframes cs-portal-pulse {
+    50% {
+      opacity: 0.35;
+    }
+  }
+
+  .cs-realm {
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 9px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    fill: rgba(255, 255, 255, 0.3);
+  }
+
+  /* the constellation: the figures in fine hairlines, the leap between
+     them dotted, and the trail the comet has drawn in gold */
+  .cs-road {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.14);
+    stroke-width: 0.8;
+    stroke-linecap: round;
+  }
+
+  .cs-figure {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.1);
+    stroke-width: 0.8;
+  }
+
+  .cs-leap {
+    fill: none;
+    stroke: #000;
+    stroke-width: 3.2;
+    stroke-dasharray: 5 4;
+  }
+
+  /* orbits read a touch stronger at this scale */
+  .cs-orbit {
+    stroke-width: 0.85;
+  }
+
+  .cs-trail {
+    fill: none;
+    stroke: rgba(232, 176, 75, 0.75);
+    stroke-width: 1.1;
+    stroke-linecap: round;
+    stroke-dasharray: var(--len, 4000) var(--len, 4000);
+    stroke-dashoffset: var(--off, 4000);
+    filter: drop-shadow(0 0 3px rgba(232, 176, 75, 0.6));
+  }
+
+  /* ---- stars ---------------------------------------------------------------- */
+
+  .cs-star {
+    cursor: pointer;
+    outline: none;
+  }
+
+  .cs-hit {
+    fill: transparent;
+  }
+
+  .cs-nucleus {
+    fill: #0b0f0e;
+    stroke: rgba(26, 165, 142, 0.9);
+    stroke-width: 1.1;
+    transition:
+      fill 600ms var(--retro-ease),
+      stroke 600ms var(--retro-ease);
+  }
+
+  .cs-orbit {
+    fill: none;
+    stroke: rgba(26, 165, 142, 0.32);
+    stroke-width: 0.7;
+    transition: stroke 600ms var(--retro-ease);
+  }
+
+  .cs-electron {
+    fill: rgba(26, 165, 142, 0.85);
+    transition: fill 600ms ease;
+  }
+
+  /* satellites gather close and faint; they bloom out when their star is read */
+  .cs-sats {
+    opacity: 0.32;
+    transform: scale(0.82);
+    transition:
+      opacity 700ms var(--retro-ease),
+      transform 900ms var(--retro-ease);
+  }
+
+  .cs-sat {
+    fill: rgba(220, 240, 235, 0.8);
+  }
+
+  .cs-sat-gold {
+    fill: #d8b64a;
+  }
+
+  .cs-label {
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    fill: rgba(255, 255, 255, 0.4);
+    paint-order: stroke;
+    stroke: #000;
+    stroke-width: 4px;
+    stroke-linejoin: round;
+    transition: fill 500ms ease;
+  }
+
+  .cs-year {
+    fill: rgba(201, 162, 39, 0.65);
+  }
+
+  /* passed: the star holds a warm light */
+  .cs-star.lit .cs-nucleus {
+    fill: #c9a227;
+    stroke: #f0d78a;
+  }
+
+  .cs-star.lit .cs-orbit {
+    stroke: rgba(26, 165, 142, 0.55);
+  }
+
+  .cs-star.lit .cs-label {
+    fill: rgba(255, 255, 255, 0.72);
+  }
+
+  /* reading: the atom burns, its orbits gild, its satellites bloom */
+  .cs-star.active .cs-nucleus {
+    fill: #fff3d0;
+    stroke: #f0d78a;
+    filter: url(#cs-glow);
+  }
+
+  .cs-star.active .cs-orbit {
+    stroke: rgba(232, 176, 75, 0.75);
+  }
+
+  .cs-star.active .cs-electron {
+    fill: #f3cf6e;
+  }
+
+  .cs-star.active .cs-sats,
+  .cs-star:hover .cs-sats,
+  .cs-star:focus-visible .cs-sats,
+  .cs-star.peer .cs-sats {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .cs-star.active .cs-label,
+  .cs-star:hover .cs-label,
+  .cs-star:focus-visible .cs-label,
+  .cs-star.peer .cs-label {
+    fill: #f0e2c0;
+  }
+
+  .cs-star:hover .cs-orbit,
+  .cs-star:focus-visible .cs-orbit,
+  .cs-star.peer .cs-orbit {
+    stroke: rgba(232, 176, 75, 0.6);
+  }
+
+  /* the loupe: a glass lens that glides to the star being read */
+  /* the loupe glides between stars with the weight of real glass */
+  .cs-loupe {
+    transition: transform 1300ms cubic-bezier(0.16, 1, 0.3, 1);
+    pointer-events: none;
+  }
+
+  .cs-glass {
+    fill: url(#cs-glass);
+    stroke: rgba(240, 226, 192, 0.28);
+    stroke-width: 0.8;
+  }
+
+  .cs-sheen {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.45);
+    stroke-width: 1.1;
+    stroke-linecap: round;
+  }
+
+  .cs-comet {
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 600ms ease;
+  }
+
+  .cs-comet.on {
+    opacity: 1;
+  }
+
+  .cs-comet-core {
+    fill: #fff6e0;
+  }
+
+  /* ---- phones: the pinned strip ------------------------------------------- */
+
+  .cs-strip {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    margin: 0 -1.6rem;
+    padding: 0.55rem 1.6rem 1.6rem;
+    /* solid where the stars are, then a soft fade into the page */
+    background: linear-gradient(180deg, #000 0%, #000 72%, rgba(0, 0, 0, 0) 100%);
+  }
+
+  /* stay clear of the black-hole menu button (top-right on phones) */
+  .cs-strip svg {
+    display: block;
+    width: calc(100% - 3.6rem);
+    max-width: 30rem;
+    height: 52px;
+  }
+
+  .cs-mini .cs-nucleus {
+    stroke-width: 1;
+  }
+
+  .cs-strip-caption {
+    min-height: 1em;
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #e8b04b;
+  }
+
+  /* ---- entries linked to stars ------------------------------------------ */
+
+  .lg-entry.peer .lg-mark {
+    border-color: #f0d78a;
+    box-shadow: 0 0 8px rgba(232, 176, 75, 0.6);
+  }
+
+  .lg-entry.peer .lg-heading {
+    color: #f0e2c0;
+  }
+
+  .lg-heading {
+    transition: color 400ms ease;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cs-bezel,
+    .cs-dust circle,
+    .cs {
+      animation: none;
+    }
+  }
+
+  /* ---- the epilogue ------------------------------------------------------ */
+
+  .lg-epilogue {
+    padding: 2rem 0 4rem;
+  }
+
+  .lg-epilogue-line {
+    font-family: var(--retro-font-display);
+    font-size: 1.15rem;
+    letter-spacing: 0.06em;
+    color: var(--retro-text-muted);
+    max-width: 30rem;
+  }
+
+  @media (min-width: 1024px) {
+    /* enough room for the pull-out to finish while the chart is still pinned */
+    .lg-epilogue {
+      min-height: 75vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 0;
+    }
+  }
+
+  /* ---- the entries ------------------------------------------------------ */
+
+  .lg-entry {
+    position: relative;
+    max-width: 36rem;
+    padding: 0 0 4.2rem;
+  }
+
+  .lg-period {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 0.66rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--retro-gray);
+    margin-bottom: 0.7rem;
+    transition: color 500ms ease;
+  }
+
+  .lg-mark {
+    width: 7px;
+    height: 7px;
+    border-radius: 9999px;
+    border: 1px solid rgba(26, 165, 142, 0.7);
+    transition:
+      background 500ms ease,
+      border-color 500ms ease,
+      box-shadow 500ms ease;
+  }
+
+  .lg-entry.lit .lg-mark {
+    background: #c9a227;
+    border-color: #f0d78a;
+  }
+
+  .lg-entry.active .lg-mark {
+    background: #fff3d0;
+    box-shadow: 0 0 10px rgba(232, 176, 75, 0.8);
+  }
+
+  .lg-entry.active .lg-period {
+    color: #e8b04b;
+  }
+
+  .lg-heading {
+    font-size: 1.35rem;
+    line-height: 1.3;
+    margin-bottom: 0.45rem;
+  }
+
+  .lg-sub {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    line-height: 1.7;
+    color: var(--retro-accent);
+    margin-bottom: 1.1rem;
+  }
+
+  .lg-bullets {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .lg-bullets li {
+    position: relative;
+    padding-left: 1.2rem;
+    font-size: 0.93rem;
+    line-height: 1.7;
+    color: var(--retro-text-muted);
+  }
+
+  .lg-bullets li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.8em;
+    width: 10px;
+    height: 1px;
+    background: linear-gradient(90deg, var(--retro-accent), transparent);
+  }
+
+  /* measurements: quiet gold readouts, kindled while their entry is read */
+  .lg-metric {
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 0.86em;
+    color: #c9a227;
+    transition:
+      color 600ms ease,
+      text-shadow 600ms ease;
+  }
+
+  .lg-entry.active .lg-metric {
+    color: #f3cf6e;
+    text-shadow:
+      0 0 8px rgba(232, 176, 75, 0.55),
+      0 0 18px rgba(201, 120, 30, 0.25);
+  }
+
+  /* ---- field notes ------------------------------------------------------- */
+
+  .lg-notes {
+    margin-top: 0.95rem;
+  }
+
+  .lg-notes summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    list-style: none;
+    cursor: pointer;
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--retro-accent);
+    transition: color var(--retro-dur-fast) ease;
+  }
+
+  .lg-notes summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .lg-notes summary:hover,
+  .lg-notes summary:focus-visible {
+    color: #c9a227;
+    outline: none;
+  }
+
+  .lg-notes-sign {
+    position: relative;
+    width: 9px;
+    height: 9px;
+  }
+
+  .lg-notes-sign::before,
+  .lg-notes-sign::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 4px;
+    width: 9px;
+    height: 1px;
+    background: currentColor;
+    transition: transform var(--retro-dur) var(--retro-ease);
+  }
+
+  .lg-notes-sign::after {
+    transform: rotate(90deg);
+  }
+
+  .lg-notes[open] .lg-notes-sign::after {
+    transform: rotate(0deg);
+  }
+
+  .lg-notes-count {
+    color: var(--retro-gray);
+  }
+
+  .lg-notes[open] > .lg-bullets {
+    margin-top: 0.85rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .lg-tags {
+    list-style: none;
+    padding: 0;
+    margin: 1.25rem 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .lg-tags li {
+    font-size: 0.64rem;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--retro-accent);
+    border: 1px solid rgba(3, 122, 104, 0.35);
+    border-radius: 9999px;
+    padding: 0.28rem 0.7rem;
+    transition:
+      border-color var(--retro-dur-fast) ease,
+      color var(--retro-dur-fast) ease;
+  }
+
+  .lg-tags li:hover {
+    border-color: rgba(201, 162, 39, 0.55);
+    color: #c9a227;
+  }
+</style>
+
+<script>
+  // One loop drives the whole instrument. Reading position becomes a
+  // fractional place in the story (0 = first degree, n-1 = current role),
+  // smoothed. From it come: the comet and trail on each constellation (the
+  // desktop chart and the phone strip), the lit and active stars, and a
+  // camera target — the Enlightenment Saga, the wormhole, the Metamorphosis
+  // Saga, the whole map. The
+  // camera, the 3D tilt and the layer depths then ride damped springs, so
+  // everything moves with weight and nothing ever snaps. The loop sleeps
+  // when all of it has settled.
+  const root = document.querySelector<HTMLElement>('.lineage');
+  if (root) {
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const entries = Array.from(root.querySelectorAll<HTMLElement>('.lg-entry'));
+    const caption = root.querySelector<HTMLElement>('.cs-strip-caption');
+    const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
+    const ease = (x: number): number => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+
+    // ---- instruments: the chart and the strip ----------------------------
+    interface Instrument {
+      road: SVGPathElement;
+      trail: SVGPathElement;
+      comet: SVGGElement;
+      loupe: SVGGElement | null;
+      stars: Map<string, SVGGraphicsElement>;
+      stopT: number[];
+      len: number;
+    }
+    const instruments: Instrument[] = [];
+    root.querySelectorAll<SVGSVGElement>('.cs, .cs-strip svg').forEach((svg) => {
+      const road = svg.querySelector<SVGPathElement>('.cs-road');
+      const trail = svg.querySelector<SVGPathElement>('.cs-trail');
+      const comet = svg.querySelector<SVGGElement>('.cs-comet');
+      if (!road || !trail || !comet) return;
+      const stars = new Map(
+        Array.from(svg.querySelectorAll<SVGGraphicsElement>('.cs-star')).map((s) => [s.dataset.stop ?? '', s])
+      );
+      const len = road.getTotalLength();
+      trail.style.setProperty('--len', len.toFixed(1));
+      if (reduced) svg.pauseAnimations();
+      instruments.push({
+        road,
+        trail,
+        comet,
+        loupe: svg.querySelector<SVGGElement>('.cs-loupe'),
+        stars,
+        stopT: entries.map((e) => parseFloat(stars.get(e.dataset.stop ?? '')?.dataset.t ?? '0')),
+        len,
+      });
+    });
+
+    // ---- the chart's camera ------------------------------------------------
+    interface Frame {
+      cx: number;
+      cy: number;
+      w: number;
+    }
+    const aside = root.querySelector<HTMLElement>('.lineage-chart');
+    const stage = aside?.querySelector<HTMLElement>('.cs-stage');
+    const chartSvg = aside?.querySelector<SVGSVGElement>('.cs');
+    const layers = Array.from(aside?.querySelectorAll<SVGGElement>('.cs-layer') ?? []);
+    const warp = aside?.querySelector<HTMLElement>('.cs-warp');
+    const rings = Array.from(aside?.querySelectorAll<HTMLElement>('.cs-warp-ring') ?? []);
+    const frames = JSON.parse(aside?.dataset.frames ?? 'null') as { edu: Frame; exp: Frame; map: Frame } | null;
+    const portalIn = aside?.dataset.portalIn ? (JSON.parse(aside.dataset.portalIn) as { cx: number; cy: number }) : null;
+    const portalOut = aside?.dataset.portalOut ? (JSON.parse(aside.dataset.portalOut) as { cx: number; cy: number }) : null;
+    const eduCount = root.querySelectorAll('#education .lg-entry').length;
+    const chartStars = Array.from(chartSvg?.querySelectorAll<SVGGElement>('.cs-star') ?? []);
+    const starPos = new Map(
+      chartStars.map((s) => [s.dataset.stop ?? '', { x: parseFloat(s.dataset.x ?? '0'), y: parseFloat(s.dataset.y ?? '0') }])
+    );
+    const posOf = (i: number) => starPos.get(entries[i]?.dataset.stop ?? '');
+
+    // zoom moves geometrically, so a dive feels like a dive
+    const mix = (a: Frame, b: Frame, k: number): Frame => ({
+      cx: a.cx + (b.cx - a.cx) * k,
+      cy: a.cy + (b.cy - a.cy) * k,
+      w: a.w * Math.pow(b.w / a.w, k),
+    });
+
+    // inside a system the camera leans toward where the reader is — read
+    // continuously between stars, so moving on never jolts the view
+    function lean(f: Frame, lo: number, hi: number): Frame {
+      const p = Math.min(hi, Math.max(lo, place));
+      const i = Math.floor(p);
+      const a = posOf(i);
+      const b = posOf(Math.min(hi, i + 1)) ?? a;
+      if (!a || !b) return f;
+      const k = p - i;
+      const x = a.x + (b.x - a.x) * k;
+      const y = a.y + (b.y - a.y) * k;
+      return { cx: f.cx + (x - f.cx) * 0.2, cy: f.cy + (y - f.cy) * 0.2, w: f.w };
+    }
+
+    function cameraTarget(): { f: Frame; w: number; q: number } {
+      if (!frames) return { f: { cx: 0, cy: 0, w: 1 }, w: 0, q: 0 };
+      const edge = eduCount - 1; // the last degree; the crossing is place ∈ (edge, edge + 1)
+      let f: Frame;
+      let w = 0;
+      let q = 0;
+      if (place <= edge || !portalIn || !portalOut) {
+        f = lean(frames.edu, 0, edge);
+      } else if (place >= edge + 1) {
+        f = lean(frames.exp, edge + 1, entries.length - 1);
+      } else {
+        q = place - edge;
+        const dive: Frame = { cx: portalIn.cx, cy: portalIn.cy, w: 70 };
+        const emerge: Frame = { cx: portalOut.cx, cy: portalOut.cy, w: 90 };
+        const from = lean(frames.edu, 0, edge);
+        const to = lean(frames.exp, edge + 1, entries.length - 1);
+        if (q < 0.46) f = mix(from, dive, ease(q / 0.46));
+        else if (q < 0.54) f = emerge;
+        else f = mix(emerge, to, ease((q - 0.54) / 0.46));
+        // the wormhole peaks mid-crossing, hiding the jump between systems
+        w = Math.exp(-Math.pow((q - 0.5) / 0.15, 2));
+      }
+      if (outro > 0) f = mix(f, frames.map, ease(outro));
+      // a hovered star draws the camera a little toward itself
+      if (hoverPos && w < 0.05) f = { cx: f.cx + (hoverPos.x - f.cx) * 0.12, cy: f.cy + (hoverPos.y - f.cy) * 0.12, w: f.w * 0.97 };
+      return { f, w, q };
+    }
+
+    // ---- state ---------------------------------------------------------------
+    let place = 0; // story position, smoothed
+    let outro = 0; // 0..1, the closing pull-out to the whole map
+    let cam: Frame | null = frames ? { ...frames.edu } : null; // the camera, on a spring
+    const camV = { cx: 0, cy: 0, w: 0 };
+    let hoverPos: { x: number; y: number } | null = null;
+    // pointer → tilt and depth: target, current, velocity (heavy springs)
+    const ptr = { tx: 0, ty: 0, x: 0, y: 0, vx: 0, vy: 0 };
+    let activeIdx = -2;
+    let raf = 0;
+    const settled = (v: number): boolean => Math.abs(v) < 0.0005;
+
+    function targetPlace(): number {
+      const probe = window.innerHeight * 0.42;
+      const tops = entries.map((e) => e.getBoundingClientRect().top);
+      if (probe < tops[0]) return 0;
+      for (let i = 0; i < entries.length - 1; i++) {
+        if (probe < tops[i + 1]) {
+          const frac = clamp01((probe - tops[i]) / (tops[i + 1] - tops[i]));
+          // rest on a star while its heading is read, then travel — with a
+          // smoothstep so the comet eases off and onto each star
+          const u = frac < 0.4 ? 0 : (frac - 0.4) / 0.6;
+          return i + u * u * (3 - 2 * u);
+        }
+      }
+      return entries.length - 1;
+    }
+
+    // past the current role, the camera pulls out to the whole map
+    function targetOutro(): number {
+      const last = entries[entries.length - 1];
+      if (!last) return 0;
+      const r = last.getBoundingClientRect();
+      const probe = window.innerHeight * 0.42;
+      const epi = root!.querySelector<HTMLElement>('.lg-epilogue')?.getBoundingClientRect();
+      const start = r.top + r.height * 0.6;
+      const end = epi ? epi.top + epi.height * 0.35 : r.top + r.height + window.innerHeight * 0.1;
+      return clamp01((probe - start) / Math.max(1, end - start));
+    }
+
+    // ---- painting -------------------------------------------------------------
+    function paintStory(): void {
+      const i = Math.floor(place);
+      const frac = place - i;
+      const idx = Math.min(entries.length - 1, Math.floor(place + 0.001));
+      for (const ins of instruments) {
+        const t0 = ins.stopT[i] ?? 1;
+        const t1 = ins.stopT[i + 1] ?? t0;
+        const t = t0 + (t1 - t0) * frac;
+        const p = ins.road.getPointAtLength(t * ins.len);
+        ins.comet.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)})`);
+        ins.trail.style.setProperty('--off', (ins.len * (1 - t)).toFixed(2));
+      }
+      if (idx === activeIdx) return;
+      entries.forEach((e, k) => {
+        const lit = k <= idx;
+        e.classList.toggle('lit', lit);
+        for (const ins of instruments) ins.stars.get(e.dataset.stop ?? '')?.classList.toggle('lit', lit);
+      });
+      const prev = entries[activeIdx];
+      prev?.classList.remove('active');
+      for (const ins of instruments) ins.stars.get(prev?.dataset.stop ?? '')?.classList.remove('active');
+      activeIdx = idx;
+      const cur = entries[idx];
+      cur?.classList.add('active');
+      for (const ins of instruments) ins.stars.get(cur?.dataset.stop ?? '')?.classList.add('active');
+      if (!hoverPos) moveLoupe(cur?.dataset.stop);
+      // the strip's caption: short — "2021 · SRE 2"
+      const mini = root!.querySelector<SVGElement>(`.cs-mini[data-stop="${cur?.dataset.stop ?? ''}"]`);
+      if (caption) caption.textContent = mini?.getAttribute('aria-label') ?? '';
+    }
+
+    // the loupe glides (CSS transition on a style transform) to a star
+    function moveLoupe(id: string | undefined): void {
+      const pos = id ? starPos.get(id) : null;
+      const loupe = instruments.find((ins) => ins.loupe)?.loupe;
+      if (pos && loupe) loupe.style.transform = `translate(${pos.x}px, ${pos.y}px)`;
+    }
+
+    function paintCamera(w: number, q: number): void {
+      if (!chartSvg || !cam) return;
+      const aspect = chartSvg.clientHeight / Math.max(1, chartSvg.clientWidth) || 1.28;
+      const h = cam.w * aspect;
+      chartSvg.setAttribute('viewBox', `${(cam.cx - cam.w / 2).toFixed(2)} ${(cam.cy - h / 2).toFixed(2)} ${cam.w.toFixed(2)} ${h.toFixed(2)}`);
+      const warping = w > 0.01 && !reduced;
+      aside!.classList.toggle('is-warping', warping);
+      root!.classList.toggle('is-warping', place > eduCount - 1 && place < eduCount);
+      aside!.classList.toggle('is-map', outro > 0.55);
+      if (warp && warping) {
+        warp.style.setProperty('--w', w.toFixed(3));
+        warp.style.setProperty('--q', q.toFixed(3));
+        rings.forEach((r, k) => r.style.setProperty('--depth', ((k / rings.length + q * 2.2) % 1).toFixed(3)));
+      }
+      // depth: far layers drift less than near ones; the stage tilts like a
+      // heavy instrument on a gimbal. Pixels → map units, whatever the zoom.
+      const k = cam.w / Math.max(1, chartSvg.clientWidth);
+      for (const l of layers) {
+        const depth = parseFloat(l.dataset.depth ?? '1');
+        l.style.transform = `translate(${(ptr.x * depth * 26 * k).toFixed(2)}px, ${(ptr.y * depth * 20 * k).toFixed(2)}px)`;
+      }
+      if (stage) {
+        stage.style.transform = `rotateX(${(-ptr.y * 5).toFixed(3)}deg) rotateY(${(ptr.x * 7).toFixed(3)}deg) translateZ(0)`;
+      }
+    }
+
+    // ---- the loop ---------------------------------------------------------------
+    function tick(): void {
+      raf = 0;
+      const targetP = targetPlace();
+      const targetO = targetOutro();
+      place = reduced ? targetP : place + (targetP - place) * 0.1;
+      outro = reduced ? targetO : outro + (targetO - outro) * 0.08;
+      if (Math.abs(targetP - place) < 0.0008) place = targetP;
+      if (Math.abs(targetO - outro) < 0.0008) outro = targetO;
+
+      const { f, w, q } = cameraTarget();
+      let moving = place !== targetP || outro !== targetO;
+      if (cam) {
+        if (reduced || w > 0.02) {
+          // the jump itself follows the scroll exactly; springs hold elsewhere
+          cam = { ...f };
+          camV.cx = camV.cy = camV.w = 0;
+        } else {
+          // a heavy, critically-damped camera: it carries momentum, never wobbles
+          const K = 0.045;
+          const D = 0.78;
+          camV.cx = (camV.cx + (f.cx - cam.cx) * K) * D;
+          camV.cy = (camV.cy + (f.cy - cam.cy) * K) * D;
+          camV.w = (camV.w + (f.w - cam.w) * K) * D;
+          cam = { cx: cam.cx + camV.cx, cy: cam.cy + camV.cy, w: cam.w + camV.w };
+          if (Math.abs(f.cx - cam.cx) + Math.abs(f.cy - cam.cy) + Math.abs(f.w - cam.w) > 0.05) moving = true;
+          else cam = { ...f };
+        }
+      }
+      // pointer: a heavier spring still — the depth of the universe has inertia
+      if (!reduced) {
+        ptr.vx = (ptr.vx + (ptr.tx - ptr.x) * 0.03) * 0.86;
+        ptr.vy = (ptr.vy + (ptr.ty - ptr.y) * 0.03) * 0.86;
+        ptr.x += ptr.vx;
+        ptr.y += ptr.vy;
+        if (!settled(ptr.tx - ptr.x) || !settled(ptr.ty - ptr.y) || !settled(ptr.vx) || !settled(ptr.vy)) moving = true;
+      }
+
+      paintStory();
+      paintCamera(w, q);
+      if (moving) raf = requestAnimationFrame(tick);
+    }
+    const wake = (): void => {
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+
+    new IntersectionObserver((obs) => {
+      const visible = obs.some((o) => o.isIntersecting);
+      for (const ins of instruments) ins.comet.classList.toggle('on', visible);
+      if (visible) wake();
+    }).observe(root);
+    window.addEventListener('scroll', wake, { passive: true });
+    window.addEventListener('resize', wake);
+    root.querySelectorAll('details').forEach((d) => d.addEventListener('toggle', wake));
+
+    // ---- a star and its entry know each other ------------------------------
+    const entryById = new Map(entries.map((e) => [e.dataset.stop ?? '', e]));
+    const peer = (id: string, on: boolean): void => {
+      entryById.get(id)?.classList.toggle('peer', on);
+      for (const ins of instruments) ins.stars.get(id)?.classList.toggle('peer', on);
+    };
+    const glideTo = (id: string): void => {
+      entryById.get(id)?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+    };
+    for (const ins of instruments) {
+      ins.stars.forEach((star, id) => {
+        const enter = (): void => {
+          peer(id, true);
+          if (ins.loupe) {
+            hoverPos = starPos.get(id) ?? null;
+            moveLoupe(id);
+            wake();
+          }
+        };
+        const leave = (): void => {
+          peer(id, false);
+          if (ins.loupe) {
+            hoverPos = null;
+            moveLoupe(entries[activeIdx]?.dataset.stop);
+            wake();
+          }
+        };
+        star.addEventListener('pointerenter', enter);
+        star.addEventListener('pointerleave', leave);
+        star.addEventListener('focus', enter);
+        star.addEventListener('blur', leave);
+        star.addEventListener('click', (e) => {
+          e.preventDefault();
+          glideTo(id);
+        });
+        star.addEventListener('keydown', (e) => {
+          if ((e as KeyboardEvent).key === 'Enter' || (e as KeyboardEvent).key === ' ') {
+            e.preventDefault();
+            glideTo(id);
+          }
+        });
+      });
+    }
+    entries.forEach((e) => {
+      const id = e.dataset.stop ?? '';
+      e.addEventListener('pointerenter', () => peer(id, true));
+      e.addEventListener('pointerleave', () => peer(id, false));
+    });
+
+    // ---- the pointer: tilt and depth, only where a mouse can hover -----------
+    if (aside && !reduced && matchMedia('(hover: hover)').matches) {
+      aside.addEventListener('pointermove', (e) => {
+        const r = aside.getBoundingClientRect();
+        ptr.tx = ((e.clientX - r.left) / r.width - 0.5) * 2;
+        ptr.ty = ((e.clientY - r.top) / r.height - 0.5) * 2;
+        wake();
+      });
+      aside.addEventListener('pointerleave', () => {
+        ptr.tx = 0;
+        ptr.ty = 0;
+        wake();
+      });
+    }
+
+    wake();
+  }
+</script>

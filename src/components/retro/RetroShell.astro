@@ -496,7 +496,10 @@ const canonical = `${site}/retro`;
     if (e.persisted) main?.classList.remove('retro-arrive-warp');
   });
 
-  const sections = Array.from(document.querySelectorAll<HTMLElement>('#retro-main > section[id]'));
+  // top-level sections, plus the two inside the roots-and-crown chapter
+  const sections = Array.from(
+    document.querySelectorAll<HTMLElement>('#retro-main > section[id], #retro-main > .lineage section[id]')
+  );
 
   // ================= where am I =================
   // The section crossing the viewport's middle line is "current": it lights

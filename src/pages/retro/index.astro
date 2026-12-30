@@ -4,8 +4,7 @@
 // redirect here (astro.config.mjs). Order lives in sections/sections.ts.
 import RetroShell from '../../components/retro/RetroShell.astro';
 import About from '../../components/retro/sections/About.astro';
-import Experience from '../../components/retro/sections/Experience.astro';
-import Education from '../../components/retro/sections/Education.astro';
+import Lineage from '../../components/retro/sections/Lineage.astro';
 import Projects from '../../components/retro/sections/Projects.astro';
 import Skills from '../../components/retro/sections/Skills.astro';
 import Contact from '../../components/retro/sections/Contact.astro';
@@ -16,8 +15,7 @@ const { identity } = content;
 
 <RetroShell title={identity.name} description={`${identity.name} — ${identity.title}`}>
   <About />
-  <Experience />
-  <Education />
+  <Lineage />
   <Projects />
   <Skills />
   <Contact />
