@@ -11,14 +11,19 @@ const PLACEHOLDER = '/retro/project-placeholder.svg';
 // alone, so every existing atom keeps its rings and tilt (the terminal
 // footer copies grid #2's)
 const featured = content.projects.find((p) => p.featured);
+let position = 0;
 const projects = content.projects
   .filter((p) => !p.featured)
-  .map((p, i) => ({
-    ...p,
-    image: p.image ?? PLACEHOLDER,
-    rings: (i % 3) + 1,
-    tilt: (i * 37) % 180,
-  }));
+  .map((p) => {
+    // fixed glyphs don't take a position, so adding one never reshuffles
+    const i = p.glyph ? -1 : position++;
+    return {
+      ...p,
+      image: p.image ?? PLACEHOLDER,
+      rings: p.glyph?.rings ?? (i % 3) + 1,
+      tilt: p.glyph?.tilt ?? (i * 37) % 180,
+    };
+  });
 
 // colour the verdict words of the specimen; everything else stays plain
 const tokenize = (line: string): { text: string; cls?: string }[] =>

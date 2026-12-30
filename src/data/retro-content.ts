@@ -33,6 +33,8 @@ export interface Project {
   image?: string;
   /** flagship: rendered as a wide specimen panel above the grid */
   featured?: boolean;
+  /** fixed atom glyph; without one, a project's glyph follows its grid position */
+  glyph?: { rings: 1 | 2 | 3; tilt: number };
   /** one-line promise, shown under the name of a featured project */
   tagline?: string;
   /** a featured project's short write-up, one string per paragraph */
@@ -145,7 +147,7 @@ export const content: RetroContent = {
   highlights: [
     // NOTE: answers.txt Section 10 did not pick the 3 stats, so these are DERIVED
     // counts of your real data (9 projects, 9 certs, 3 degrees) — swap freely.
-    { value: '10', label: 'Projects shipped', detail: 'ML, cloud, IoT, serverless, and agent reliability' },
+    { value: '11', label: 'Projects shipped', detail: 'ML, cloud, IoT, serverless, and agent reliability' },
     { value: '9', label: 'Certifications', detail: 'AWS, Kubernetes, Kafka, and more' },
     { value: '3', label: 'Degrees', detail: 'B.Tech · M.S. · Ph.D. (in progress)' },
   ],
@@ -281,6 +283,14 @@ export const content: RetroContent = {
         score: 81,
         verdict: 'FAIL: score 81 meets pass threshold 75, but 2 checks failed.',
       },
+    },
+    // This site. A fixed glyph keeps every positional glyph below unchanged.
+    {
+      name: 'ProjectOrbit',
+      description: 'This site — a terminal-first portfolio with a RAG assistant',
+      stack: ['Astro', 'TypeScript', 'RAG · ChromaDB', 'Groq', 'AWS'],
+      link: 'https://github.com/SMWundefined/ProjectOrbit',
+      glyph: { rings: 3, tilt: 90 },
     },
     // From answers.txt Section 6. No repo/demo links or screenshots were provided,
     // so `link`/`image` are omitted. Descriptions are the subtitles you gave.
