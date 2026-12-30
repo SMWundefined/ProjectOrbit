@@ -488,7 +488,6 @@ const canonical = `${site}/retro`;
   // swap that hold for the warp-in in the same frame, so there's no flash.
   const warpedIn = sessionStorage.getItem('orbit-warp-in') === '1';
   sessionStorage.removeItem('orbit-warp-in');
-  sessionStorage.removeItem('orbit-nav');
   if (main && warpedIn && !reducedMotion) main.classList.add('retro-arrive-warp');
   document.documentElement.classList.remove('orbit-incoming');
 

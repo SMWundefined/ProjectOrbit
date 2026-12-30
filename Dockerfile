@@ -3,7 +3,7 @@
 # them as build args; server secrets (GROQ_API_KEY etc.) are read from the
 # environment at container runtime.
 
-FROM node:20 AS build
+FROM node:22 AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -17,7 +17,7 @@ ARG PUBLIC_CONTACT_EMAIL
 ARG PUBLIC_WEBSITE_URL
 RUN npm run build
 
-FROM node:20-slim
+FROM node:22-slim
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=4321
 COPY package.json package-lock.json ./

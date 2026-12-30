@@ -41,9 +41,9 @@ log "Installing system packages"
 sudo apt-get update -y
 sudo apt-get install -y git curl unzip python3 python3-venv python3-pip
 
-if ! command -v node >/dev/null || [[ "$(node -v)" != v20* ]]; then
-  log "Installing Node 20 (NodeSource)"
-  curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+if ! command -v node >/dev/null || [[ "$(node -v)" != v22* ]]; then
+  log "Installing Node 22 LTS (NodeSource)"
+  curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
   sudo apt-get install -y nodejs
 fi
 
@@ -88,6 +88,9 @@ if [ ! -d "$APP_DIR/.venv" ]; then
   python3 -m venv "$APP_DIR/.venv"
 fi
 log "Installing Python requirements (first run downloads PyTorch, be patient)"
+# CPU-only PyTorch first, as Dockerfile.rag does: the default wheel pulls
+# multi-GB CUDA libraries this GPU-less instance can never use
+"$APP_DIR/.venv/bin/pip" install --no-cache-dir -q torch --index-url https://download.pytorch.org/whl/cpu
 "$APP_DIR/.venv/bin/pip" install --no-cache-dir -q -r scripts/requirements.txt
 
 # --- node build -------------------------------------------------------------
