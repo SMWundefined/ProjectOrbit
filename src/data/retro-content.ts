@@ -147,7 +147,7 @@ export const content: RetroContent = {
   highlights: [
     // NOTE: answers.txt Section 10 did not pick the 3 stats, so these are DERIVED
     // counts of your real data (9 projects, 9 certs, 3 degrees) — swap freely.
-    { value: '11', label: 'Projects shipped', detail: 'ML, cloud, IoT, serverless, and agent reliability' },
+    { value: '9', label: 'Projects shipped', detail: 'ML, cloud, web, streaming, and agent reliability' },
     { value: '9', label: 'Certifications', detail: 'AWS, Kubernetes, Kafka, and more' },
     { value: '3', label: 'Degrees', detail: 'B.Tech · M.S. · Ph.D. (in progress)' },
   ],
@@ -301,8 +301,6 @@ export const content: RetroContent = {
     { name: 'Geotagging Website', description: 'Three-tier React JS Web Application', stack: ['React JS', 'OAuth', 'Google Cloud Platform', 'Ansible', 'MongoDB'] },
     { name: 'eCommerce Desktop Application', description: 'Electron JS', stack: ['ElectronJS', 'HTML', 'Materialize CSS', 'Linux', 'Desktop App'] },
     { name: 'Message Data Streaming', description: 'Apache Kafka', stack: ['Python', 'Zookeeper', 'Git', 'Kafka', 'Big Data'] },
-    { name: 'CI/CD Workflow Serverless Applications', description: 'Red Hat OpenShift', stack: ['GitOps', 'OpenShift', 'Knative', 'Argo CD', 'Serverless'] },
-    { name: 'Infant Monitor System', description: 'Internet of Things', stack: ['AWS IoT', 'Git', 'MQTT', 'IFTTT', 'Raspberry Pi', 'Debian OS'] },
   ],
 
   skills: [
