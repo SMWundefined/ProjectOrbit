@@ -25,7 +25,11 @@ function env(key: string): string {
 
 const RAG_SERVER_URL = env('RAG_SERVER_URL') || 'http://127.0.0.1:8001';
 const GROQ_API_KEY = env('GROQ_API_KEY');
-const GROQ_MODEL = env('GROQ_MODEL') || 'llama-3.1-8b-instant';
+// llama-3.1-8b-instant was decommissioned by Groq on 2026-08-16.
+const GROQ_MODEL = env('GROQ_MODEL') || 'openai/gpt-oss-20b';
+// gpt-oss is a reasoning model: keep its chain-of-thought out of the stream
+// and its effort low (latency). These params 400 on non-reasoning models.
+const GROQ_REASONING = /gpt-oss/i.test(GROQ_MODEL);
 const OLLAMA_HOST = env('OLLAMA_HOST') || 'http://localhost:11434';
 const OLLAMA_MODEL = env('OLLAMA_MODEL') || 'llama3.1:latest';
 
@@ -519,6 +523,7 @@ async function generateWithGroq(
     const stream = await groq!.chat.completions.create({
       model: GROQ_MODEL,
       stream: true,
+      ...(GROQ_REASONING ? { include_reasoning: false, reasoning_effort: 'low' as const } : {}),
       messages: [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: query },

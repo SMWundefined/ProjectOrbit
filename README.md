@@ -51,7 +51,7 @@ fully open-sourceable and forkable.
                                   │      │ generation   │ data sync
                                   │  ┌───▼────────┐  ┌──▼───────────────┐
                                   │  │ Groq API   │  │ S3 private data  │
-                                  │  │ llama-3.1  │  │ bucket (md files)│
+                                  │  │ gpt-oss-20b│  │ bucket (md files)│
                                   │  └────────────┘  └──────────────────┘
 
   Local dev: same code, no AWS — npm run dev + rag_server.py; the chat
@@ -135,7 +135,7 @@ Your `professional.md`, `community.md`, `personal.md`, `.env`, and
 | `DATA_DIR` | `./src/data` | Markdown data location |
 | `EMBEDDING_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | Embedding model (ingest + query must match) |
 | `GROQ_API_KEY` | empty | Groq API key; empty = fall back to Ollama |
-| `GROQ_MODEL` | `llama-3.1-8b-instant` | Groq generation model |
+| `GROQ_MODEL` | `openai/gpt-oss-20b` | Groq generation model |
 | `OLLAMA_HOST` | `http://localhost:11434` | Ollama server URL (fallback / local dev) |
 | `OLLAMA_MODEL` | `llama3.1:latest` | Ollama model (`ollama pull` it first) |
 | `RAG_SERVER_URL` | `http://127.0.0.1:8001` | Retrieval sidecar URL |
