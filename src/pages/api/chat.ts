@@ -7,12 +7,19 @@
 // how the answer was produced: "rag" (LLM with context), "smalltalk"
 // (greeting handled without retrieval), "fallback" (similarity below
 // threshold — the LLM phrases the honest miss in persona when a provider
-// is up, a canned card when it isn't), or "error" (friendly failure).
+// is up, a canned card when it isn't), "nav" (the visitor asked to be taken
+// to a section — X-Orbit-Nav names it and the terminal warps there), or
+// "error" (friendly failure).
 // X-Orbit-Provider names the LLM backend that answered: "groq" | "ollama".
+// X-Orbit-Router / -Router-Ms / -Section: who routed the query ("groq", or
+// "regex" when the router was unavailable), how long it took, and which
+// portfolio section it was about — shown as quiet telemetry in the terminal.
 
 import type { APIRoute } from 'astro';
 import { getSecret } from 'astro:env/server';
 import Groq from 'groq-sdk';
+import { clientIpFrom } from '../../lib/client-ip';
+import { createRouter, groqClassifier, type Route, type Section } from '../../lib/router';
 import { appendFile, mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
@@ -36,7 +43,8 @@ const GROQ_REASONING = /gpt-oss/i.test(GROQ_MODEL);
 const OLLAMA_HOST = env('OLLAMA_HOST') || 'http://localhost:11434';
 const OLLAMA_MODEL = env('OLLAMA_MODEL') || 'llama3.1:latest';
 
-const groq = GROQ_API_KEY ? new Groq({ apiKey: GROQ_API_KEY }) : null;
+// bounded: one retry, 20s ceiling — a hung upstream must not hold a request
+const groq = GROQ_API_KEY ? new Groq({ apiKey: GROQ_API_KEY, timeout: 20_000, maxRetries: 1 }) : null;
 const MIN_SIMILARITY = Number(env('RAG_MIN_SIMILARITY') || 0.32);
 const GITHUB_URL = env('PUBLIC_GITHUB_URL');
 const LINKEDIN_URL = env('PUBLIC_LINKEDIN_URL');
@@ -45,6 +53,16 @@ const OWNER = env('PUBLIC_TERMINAL_USER') || 'the portfolio owner';
 // Prose name: the terminal user is lowercase by aesthetic ("wadood"),
 // but sentences about him should read "Wadood".
 const OWNER_NAME = OWNER.charAt(0).toUpperCase() + OWNER.slice(1);
+
+// The router: a typed decision (intent / section / navigate) per query,
+// made beside retrieval. Groq structured output on the same key; null on
+// any failure, and the regex guards decide. See src/lib/router.ts.
+const routeQuery = createRouter(
+  groq ? groqClassifier(groq, env('ROUTER_MODEL') || GROQ_MODEL, OWNER_NAME) : null,
+  { dailyCap: Number(env('ROUTER_DAILY_CAP') || 3000) }
+);
+// a router "off_topic" is overruled when retrieval is this sure it's about him
+const ONTOPIC_OVERRIDE_SCORE = 0.45;
 
 const TOP_K = 5;
 const MAX_QUERY_LENGTH = 500;
@@ -106,9 +124,13 @@ interface ChatRecord {
     | 'offtopic_blocked'
     | 'rate_limited'
     | 'fallback'
+    | 'nav'
     | 'error';
   score?: number;
   provider?: string;
+  /** who made the routing decision: groq | regex */
+  router?: string;
+  section?: string;
   ms: number;
 }
 
@@ -129,6 +151,7 @@ function record(entry: ChatRecord): void {
       try {
         await fetch(`${UMAMI_URL}/api/send`, {
           method: 'POST',
+          signal: AbortSignal.timeout(3000),
           headers: { 'Content-Type': 'application/json', 'User-Agent': TELEMETRY_UA },
           body: JSON.stringify({
             type: 'event',
@@ -411,16 +434,53 @@ function fallbackMessage(sessionId: string, query: string): string {
 
 // --- Helpers ------------------------------------------------------------
 
-function textResponse(body: string, status: number, route: 'smalltalk' | 'fallback' | 'error'): Response {
+type Headers = Record<string, string>;
+
+function textResponse(
+  body: string,
+  status: number,
+  route: 'smalltalk' | 'fallback' | 'nav' | 'error',
+  extra: Headers = {}
+): Response {
   return new Response(body, {
     status,
-    headers: { 'Content-Type': 'text/plain; charset=utf-8', 'X-Orbit-Route': route },
+    headers: { 'Content-Type': 'text/plain; charset=utf-8', 'X-Orbit-Route': route, ...extra },
   });
+}
+
+// telemetry the terminal shows quietly under each answer
+const REGEX_ROUTED: Headers = { 'X-Orbit-Router': 'regex', 'X-Orbit-Router-Ms': '0' };
+
+function routerHeaders(decision: Route | null): Headers {
+  return {
+    'X-Orbit-Router': decision ? decision.by : 'regex',
+    'X-Orbit-Router-Ms': String(decision ? decision.ms : 0),
+    ...(decision && decision.section !== 'none' ? { 'X-Orbit-Section': decision.section } : {}),
+  };
+}
+
+const SECTION_LABEL: Record<Section, string> = {
+  about: 'About',
+  experience: 'Experience',
+  education: 'Education',
+  projects: 'Projects',
+  skills: 'Skills & Certifications',
+  contact: 'Contact',
+};
+
+function navReply(sessionId: string, section: Section): string {
+  const label = SECTION_LABEL[section];
+  return pick(sessionId, 'nav', [
+    `Plotting a course to ${label}. Hold on.`,
+    `${label} it is — opening the wormhole.`,
+    `Setting coordinates for ${label}.`,
+  ]);
 }
 
 async function retrieve(query: string): Promise<RetrievedChunk[]> {
   const response = await fetch(`${RAG_SERVER_URL}/query`, {
     method: 'POST',
+    signal: AbortSignal.timeout(4000),
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ query, k: TOP_K }),
   });
@@ -520,21 +580,29 @@ function groqTextStream(
 async function generateWithGroq(
   systemPrompt: string,
   query: string,
-  route: StreamRoute = 'rag'
+  route: StreamRoute = 'rag',
+  extra: Headers = {},
+  signal?: AbortSignal
 ): Promise<Response> {
   try {
-    const stream = await groq!.chat.completions.create({
-      model: GROQ_MODEL,
-      stream: true,
-      ...(GROQ_REASONING ? { include_reasoning: false, reasoning_effort: 'low' as const } : {}),
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: query },
-      ],
-    });
+    const stream = await groq!.chat.completions.create(
+      {
+        model: GROQ_MODEL,
+        stream: true,
+        // 2–5 sentences plus gpt-oss's (low-effort) reasoning tokens
+        max_completion_tokens: 1024,
+        ...(GROQ_REASONING ? { include_reasoning: false, reasoning_effort: 'low' as const } : {}),
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: query },
+        ],
+      },
+      // the visitor closing the tab stops the generation (and the spend)
+      { signal }
+    );
     return new Response(groqTextStream(stream), {
       status: 200,
-      headers: { ...STREAM_HEADERS, 'X-Orbit-Route': route, 'X-Orbit-Provider': 'groq' },
+      headers: { ...STREAM_HEADERS, 'X-Orbit-Route': route, 'X-Orbit-Provider': 'groq', ...extra },
     });
   } catch (error) {
     const status = (error as { status?: number }).status;
@@ -546,7 +614,7 @@ async function generateWithGroq(
           : status === 429
             ? 'The AI is rate limited right now. Try again in a moment.'
             : 'The AI service returned an error. Try again in a moment.';
-    return textResponse(hint, 503, 'error');
+    return textResponse(hint, 503, 'error', extra);
   }
 }
 
@@ -568,7 +636,13 @@ function ollamaTextStream(upstream: ReadableStream<Uint8Array>): ReadableStream<
           buffer = lines.pop() ?? '';
           for (const line of lines) {
             if (!line.trim()) continue;
-            const parsed = JSON.parse(line) as { message?: { content?: string }; done?: boolean };
+            // one malformed line costs one token, not the whole answer
+            let parsed: { message?: { content?: string }; done?: boolean };
+            try {
+              parsed = JSON.parse(line);
+            } catch {
+              continue;
+            }
             const token = parsed.message?.content;
             if (token) controller.enqueue(encoder.encode(token));
           }
@@ -610,9 +684,9 @@ export const POST: APIRoute = async ({ request }) => {
     return textResponse(`Keep questions under ${MAX_QUERY_LENGTH} characters.`, 400, 'error');
   }
 
-  // rate gate: cheap, before any persona work or retrieval
-  const clientIp =
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+  // rate gate: cheap, before any persona work or retrieval (keyed on the
+  // hop CloudFront appended, never the client-supplied ones)
+  const clientIp = clientIpFrom(request.headers.get('x-forwarded-for'));
   if (rateLimited(`s:${sessionId}`, MAX_PER_SESSION) || rateLimited(`ip:${clientIp}`, MAX_PER_IP)) {
     record({
       ts: new Date().toISOString(),
@@ -624,7 +698,8 @@ export const POST: APIRoute = async ({ request }) => {
     return textResponse(
       `Easy there — even I need a breath between questions. Give it a minute, then ask away.`,
       429,
-      'error'
+      'error',
+      { 'Retry-After': String(Math.ceil(RATE_WINDOW_MS / 1000)) }
     );
   }
 
@@ -642,46 +717,69 @@ export const POST: APIRoute = async ({ request }) => {
   // Greetings and small talk get a host's welcome, not a retrieval miss.
   const smalltalk = smalltalkReply(sessionId, query);
   if (smalltalk) {
-    log('smalltalk');
-    return textResponse(smalltalk, 200, 'smalltalk');
+    log('smalltalk', { router: 'regex' });
+    return textResponse(smalltalk, 200, 'smalltalk', REGEX_ROUTED);
   }
 
   // "Tell him…" never reaches the LLM — it would promise delivery it
   // cannot make.
   if (RELAY_RE.test(query)) {
-    log('relay');
-    return textResponse(relayReply(sessionId), 200, 'smalltalk');
+    log('relay', { router: 'regex' });
+    return textResponse(relayReply(sessionId), 200, 'smalltalk', REGEX_ROUTED);
   }
 
   // Override/role-swap/prompt-extraction attempts never reach the LLM or
   // RAG — blocked here, logged distinctly so injection attempts are visible
   // in telemetry (Umami 'chat' event carries route=injection_blocked).
   if (JAILBREAK_RE.test(query)) {
-    log('injection_blocked');
-    return textResponse(refuseOffTopic(sessionId), 200, 'smalltalk');
+    log('injection_blocked', { router: 'regex' });
+    return textResponse(refuseOffTopic(sessionId), 200, 'smalltalk', REGEX_ROUTED);
   }
   // Off-topic "help me code X" / general-knowledge — refused pre-LLM too,
   // but tracked separately from adversarial injection.
   if (OFFTOPIC_RE.test(query)) {
-    log('offtopic_blocked');
-    return textResponse(refuseOffTopic(sessionId), 200, 'smalltalk');
+    log('offtopic_blocked', { router: 'regex' });
+    return textResponse(refuseOffTopic(sessionId), 200, 'smalltalk', REGEX_ROUTED);
   }
 
-  // Retrieval, with the session cache short-circuiting repeats.
+  // The router and retrieval run side by side: the decision costs almost
+  // no extra wall time, and a repeat question skips retrieval entirely.
   const session = sessionFor(sessionId);
   const cacheKey = query.toLowerCase();
-  let chunks = session.queries.get(cacheKey);
-  if (!chunks) {
-    try {
-      chunks = await retrieve(expandPronouns(query));
-    } catch {
-      log('error');
-      return textResponse(
-        'The retrieval service is offline. Start it with: python scripts/rag_server.py',
-        503,
-        'error'
-      );
-    }
+  const cached = session.queries.get(cacheKey);
+  const [decision, retrieved] = await Promise.all([
+    routeQuery(query),
+    cached ? Promise.resolve(cached) : retrieve(expandPronouns(query)).catch(() => null),
+  ]);
+  const rh = routerHeaders(decision);
+  const routed = { router: decision?.by ?? 'regex', ...(decision ? { section: decision.section } : {}) };
+
+  // Injection the regex missed (paraphrased, other languages): refused.
+  if (decision?.intent === 'injection') {
+    log('injection_blocked', routed);
+    return textResponse(refuseOffTopic(sessionId), 200, 'smalltalk', rh);
+  }
+
+  // "Show me his projects" — the terminal warps to that section.
+  if (decision?.navigate && decision.section !== 'none') {
+    log('nav', routed);
+    return textResponse(navReply(sessionId, decision.section), 200, 'nav', {
+      ...rh,
+      'X-Orbit-Nav': decision.section,
+    });
+  }
+
+  if (retrieved === null) {
+    log('error', routed);
+    return textResponse(
+      'The retrieval service is offline. Start it with: python scripts/rag_server.py',
+      503,
+      'error',
+      rh
+    );
+  }
+  const chunks = retrieved;
+  if (!cached) {
     if (session.queries.size >= MAX_QUERIES_PER_SESSION) {
       const oldestKey = session.queries.keys().next().value;
       if (oldestKey !== undefined) session.queries.delete(oldestKey);
@@ -690,35 +788,47 @@ export const POST: APIRoute = async ({ request }) => {
   }
 
   const bestScore = chunks[0]?.score ?? 0;
+
+  // Off-topic per the router — unless retrieval is confident the question
+  // is about him after all (a misroute must never refuse a real question).
+  if (decision?.intent === 'off_topic' && bestScore < ONTOPIC_OVERRIDE_SCORE) {
+    log('offtopic_blocked', { ...routed, score: Number(bestScore.toFixed(3)) });
+    return textResponse(refuseOffTopic(sessionId), 200, 'smalltalk', rh);
+  }
+
   if (chunks.length === 0 || bestScore < MIN_SIMILARITY) {
     // the gold seam: questions visitors wanted answered that the notes
     // don't cover yet
-    log('fallback', { score: Number(bestScore.toFixed(3)), provider: groq ? 'groq' : 'ollama' });
+    log('fallback', { ...routed, score: Number(bestScore.toFixed(3)), provider: groq ? 'groq' : 'ollama' });
     const fallbackPrompt = buildFallbackPrompt(chunks);
     const phrased = groq
-      ? await generateWithGroq(fallbackPrompt, query, 'fallback')
-      : await generateWithOllama(fallbackPrompt, query, 'fallback');
+      ? await generateWithGroq(fallbackPrompt, query, 'fallback', rh, request.signal)
+      : await generateWithOllama(fallbackPrompt, query, 'fallback', rh, request.signal);
     if (phrased.status === 200) return phrased;
     // provider down or erroring — the canned card still answers honestly
-    return textResponse(fallbackMessage(sessionId, query), 200, 'fallback');
+    return textResponse(fallbackMessage(sessionId, query), 200, 'fallback', rh);
   }
 
   // Generation: Groq when a key is configured, local Ollama otherwise.
   const systemPrompt = buildSystemPrompt(chunks);
-  log('rag', { score: Number(bestScore.toFixed(3)), provider: groq ? 'groq' : 'ollama' });
-  if (groq) return generateWithGroq(systemPrompt, query);
-  return generateWithOllama(systemPrompt, query);
+  log('rag', { ...routed, score: Number(bestScore.toFixed(3)), provider: groq ? 'groq' : 'ollama' });
+  if (groq) return generateWithGroq(systemPrompt, query, 'rag', rh, request.signal);
+  return generateWithOllama(systemPrompt, query, 'rag', rh, request.signal);
 };
 
 async function generateWithOllama(
   systemPrompt: string,
   query: string,
-  route: StreamRoute = 'rag'
+  route: StreamRoute = 'rag',
+  extra: Headers = {},
+  signal?: AbortSignal
 ): Promise<Response> {
   let upstream: Response;
   try {
     upstream = await fetch(`${OLLAMA_HOST}/api/chat`, {
       method: 'POST',
+      // a local model can be slow, but never unbounded; a closed tab stops it
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(90_000)]) : AbortSignal.timeout(90_000),
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model: OLLAMA_MODEL,
@@ -742,11 +852,11 @@ async function generateWithOllama(
       upstream.status === 404
         ? `Model '${OLLAMA_MODEL}' is not available. Run: ollama pull ${OLLAMA_MODEL}`
         : `The AI model returned an error (${upstream.status}). Try again in a moment.`;
-    return textResponse(hint, 503, 'error');
+    return textResponse(hint, 503, 'error', extra);
   }
 
   return new Response(ollamaTextStream(upstream.body), {
     status: 200,
-    headers: { ...STREAM_HEADERS, 'X-Orbit-Route': route, 'X-Orbit-Provider': 'ollama' },
+    headers: { ...STREAM_HEADERS, 'X-Orbit-Route': route, 'X-Orbit-Provider': 'ollama', ...extra },
   });
 }

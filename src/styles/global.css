@@ -336,3 +336,18 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Router telemetry under each terminal answer: an instrument readout,
+   not a chat feature — dim, small, monospace, the router name in gold. */
+.term-telemetry {
+  margin-top: 0.3rem;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: color-mix(in srgb, var(--color-term-muted) 70%, transparent);
+  user-select: none;
+  cursor: default;
+}
+
+.term-telemetry:hover {
+  color: var(--color-accent-gold);
+}

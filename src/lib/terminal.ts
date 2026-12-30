@@ -158,14 +158,22 @@ export function initTerminal(): void {
       responseDiv.classList.toggle('text-term-muted', isError);
     };
 
+    // never leave "thinking…" spinning forever: a stuck request gives up
+    const controller = new AbortController();
+    const giveUp = window.setTimeout(() => controller.abort(), 45_000);
+    let navTo = '';
+
     try {
       const response = await fetch(CHAT_ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query: question, sessionId }),
+        signal: controller.signal,
       });
 
       const isError = !response.ok || response.headers.get('X-Orbit-Route') === 'error';
+      navTo = response.headers.get('X-Orbit-Nav') ?? '';
+      appendTelemetry(entry, response.headers);
 
       if (!response.body) {
         settle(await response.text(), isError);
@@ -194,13 +202,43 @@ export function initTerminal(): void {
         responseDiv.innerHTML = linkify(streamed);
       }
     } catch {
-      settle('Could not reach the AI endpoint. Is the site running with its backends up?', true);
+      settle(
+        controller.signal.aborted
+          ? 'That took too long — the signal was lost. Try asking again.'
+          : 'Could not reach the AI endpoint. Is the site running with its backends up?',
+        true
+      );
     } finally {
+      window.clearTimeout(giveUp);
       window.clearInterval(thinking);
       busy = false;
       scrollToBottom();
       scheduleHint();
     }
+
+    // "show me his projects": the router asked to move — take the wormhole
+    // to that section once the reply has had a beat on screen
+    if (navTo && /^[a-z]+$/.test(navTo)) {
+      busy = true;
+      window.setTimeout(() => warpTo(navTo === 'about' ? '/retro' : `/retro#${navTo}`), 900);
+    }
+  }
+
+  // Quiet instrument telemetry under an answer: who routed it, how fast,
+  // and which part of the portfolio it was about. Dim, monospace, one line.
+  function appendTelemetry(entry: HTMLElement, headers: Headers): void {
+    const router = headers.get('X-Orbit-Router');
+    if (!router) return;
+    const ms = Number(headers.get('X-Orbit-Router-Ms') ?? 0);
+    const section = headers.get('X-Orbit-Section');
+    const line = document.createElement('div');
+    line.className = 'term-telemetry';
+    const parts = ['routed', router];
+    if (router !== 'regex') parts.push(`${ms} ms`);
+    if (section) parts.push(section);
+    line.textContent = `⟢ ${parts.join(' · ')}`;
+    line.title = router === 'regex' ? 'Routed by the deterministic guards' : `Routed by ${router} structured output`;
+    entry.appendChild(line);
   }
 
   // --- Line submission -----------------------------------------------------
@@ -277,7 +315,6 @@ export function initTerminal(): void {
     const tesseract = document.getElementById('warp-tesseract');
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
     // the retro side picks these up for its matching expand-in
-    sessionStorage.setItem('orbit-nav', '1');
     sessionStorage.setItem('orbit-warp-in', '1');
     if (reducedMotion || !page) {
       location.assign(href);
@@ -315,7 +352,6 @@ export function initTerminal(): void {
     document.getElementById('term-page')?.classList.remove('term-warping');
     document.getElementById('warp-core')?.classList.remove('flare');
     document.getElementById('warp-tesseract')?.classList.remove('active');
-    sessionStorage.removeItem('orbit-nav');
     sessionStorage.removeItem('orbit-warp-in');
     busy = false;
     focusInput();
