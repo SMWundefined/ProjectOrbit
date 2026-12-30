@@ -1,11 +1,17 @@
 ---
-// Projects & Certifications. Projects sit in a clean 2-3 column grid,
-// each led by an orbiting glyph (one, two, or three rings); hovering a
-// project floats a preview image beside the cursor. Certifications are
-// a tight two-column ledger.
+// Projects. The flagship gets the specimen panel; the rest sit in a clean
+// 2-3 column grid. Each card opens with a particle sketch of what the
+// project does (its own particle and glow — src/assets/previews/, made by
+// scripts/make_previews.py), then its orbiting glyph, name, stack and links.
+// Sketches sit inside their cards, so nothing floats over what is being read.
 import { content } from '../../../data/retro-content';
 
 const PLACEHOLDER = '/retro/project-placeholder.svg';
+
+// the particle sketches, inlined so CSS can kindle just the particle on hover
+const sketches = import.meta.glob<string>('../../../assets/previews/*.svg', { query: '?raw', import: 'default', eager: true });
+const sketchFor = (name?: string): string | undefined =>
+  name ? sketches[`../../../assets/previews/${name}.svg`] : undefined;
 
 // the flagship gets the specimen panel; glyphs are numbered over the grid
 // alone, so every existing atom keeps its rings and tilt (the terminal
@@ -149,7 +155,14 @@ const spec = featured?.specimen;
     <ol class="mx-auto grid max-w-5xl list-none grid-cols-1 gap-x-10 p-0 sm:grid-cols-2 xl:grid-cols-3">
       {
         projects.map((project) => (
-          <li class="pt-cell" data-image={project.image} style={`--tilt: ${project.tilt}deg`}>
+          <li class="pt-cell" style={`--tilt: ${project.tilt}deg`}>
+            {sketchFor(project.preview) ? (
+              <figure class="pt-thumb" role="img" aria-label={`Sketch of ${project.name}`} set:html={sketchFor(project.preview)} />
+            ) : (
+              <figure class="pt-thumb">
+                <img src={project.image} alt="" width="640" height="400" loading="lazy" decoding="async" />
+              </figure>
+            )}
             <div class={`pt-glyph rings-${project.rings}`} aria-hidden="true">
               <span class="pt-nucleus"></span>
               <span class="pt-ring pt-ring-1"></span>
@@ -180,16 +193,23 @@ const spec = featured?.specimen;
                 <li>{tech}</li>
               ))}
             </ul>
+            {project.links && project.links.length > 0 && (
+              <p class="pt-links">
+                {project.links.map((l) => (
+                  <a href={l.url} target="_blank" rel="noopener">
+                    {l.label}
+                    <span aria-hidden="true"> ↗</span>
+                  </a>
+                ))}
+              </p>
+            )}
           </li>
         ))
       }
     </ol>
   </div>
 
-  <!-- floating hover preview -->
-  <div id="pt-preview" aria-hidden="true">
-    <img src={PLACEHOLDER} alt="" width="320" height="200" />
-  </div>
+
 </section>
 
 <style>
@@ -385,327 +405,85 @@ const spec = featured?.specimen;
       color var(--retro-dur-fast) ease;
   }
 
-  .pt-stack li:hover {
-    border-color: rgba(201, 162, 39, 0.55);
-    color: #c9a227;
-  }
-
-  /* ---- floating preview -------------------------------------------------- */
-
-  #pt-preview {
-    position: fixed;
-    z-index: 45;
-    width: 320px;
-    pointer-events: none;
-    opacity: 0;
-    transform: scale(0.96);
-    transition:
-      opacity 250ms var(--retro-ease),
-      transform 250ms var(--retro-ease);
-    border: 1px solid rgba(3, 122, 104, 0.35);
-    border-radius: 10px;
-    overflow: hidden;
-    box-shadow:
-      0 18px 50px rgba(0, 0, 0, 0.65),
-      var(--retro-glow-soft);
-  }
-
-  #pt-preview.show {
-    opacity: 1;
-    transform: scale(1);
-  }
-
-  /* ---- the flagship: copy on the left, the instrument on the right ------ */
-
-  .fp {
-    padding-top: 1.6rem;
-    border-top: 1px solid rgba(201, 162, 39, 0.28);
-  }
-
-  .fp-kicker {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 0.6rem;
-    letter-spacing: 0.26em;
-    text-transform: uppercase;
-    color: #c9a227;
-    margin-bottom: 0.9rem;
-  }
-
-  .fp-name {
-    font-size: clamp(1.9rem, 4vw, 2.7rem);
-    line-height: 1.05;
-    margin-bottom: 0.6rem;
-  }
-
-  .fp-tagline {
-    font-family: var(--retro-font-display);
-    font-size: 1.02rem;
-    letter-spacing: 0.06em;
-    color: var(--retro-accent);
-    margin-bottom: 1.3rem;
-  }
-
-  .fp-pitch p {
-    font-size: 0.92rem;
-    line-height: 1.7;
-    color: var(--retro-text-muted);
-    margin-bottom: 0.9rem;
-    max-width: 34rem;
-  }
-
-  .fp-stack {
-    margin: 1.2rem 0 1.4rem;
-  }
-
-  .fp-links {
+  /* the card's doors: quiet small caps, a hairline that turns gold */
+  .pt-links {
     display: flex;
-    gap: 1.6rem;
-    margin-bottom: 0.9rem;
+    flex-wrap: wrap;
+    gap: 1.1rem;
+    margin-top: 1rem;
   }
 
-  .fp-links a {
-    font-size: 0.7rem;
+  .pt-links a {
+    font-size: 0.62rem;
     letter-spacing: 0.2em;
     text-transform: uppercase;
-    color: var(--retro-text);
+    color: var(--retro-text-muted);
     text-decoration: none;
-    padding-bottom: 0.25rem;
-    border-bottom: 1px solid rgba(3, 122, 104, 0.55);
+    padding-bottom: 0.18rem;
+    border-bottom: 1px solid rgba(3, 122, 104, 0.45);
     transition:
       color var(--retro-dur-fast) ease,
       border-color var(--retro-dur-fast) ease;
   }
 
-  .fp-links a:hover,
-  .fp-links a:focus-visible {
+  .pt-links a:hover,
+  .pt-links a:focus-visible {
     color: #c9a227;
     border-color: #c9a227;
+    outline: none;
   }
 
-  .fp-meta {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 0.6rem;
-    letter-spacing: 0.16em;
-    color: var(--retro-gray);
+  .pt-stack li:hover {
+    border-color: rgba(201, 162, 39, 0.55);
+    color: #c9a227;
   }
 
-  /* the instrument: a hairline-framed readout, not a card */
-  .sp {
-    margin: 0;
-    align-self: start;
-    border: 1px solid rgba(3, 122, 104, 0.3);
-    border-radius: 8px;
-    background: rgba(0, 0, 0, 0.6);
+  /* ---- the preview: a star-chart sketch of what the project does ------- */
+
+  .pt-thumb {
+    margin: 0 0 1.1rem;
+    aspect-ratio: 16 / 10;
+    border-radius: 10px;
     overflow: hidden;
+    background: #04060a;
   }
 
-  .sp-bar {
-    display: flex;
-    gap: 0.6rem;
-    padding: 0.7rem 1rem;
-    border-bottom: 1px solid rgba(3, 122, 104, 0.2);
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 0.66rem;
-    line-height: 1.6;
-    color: rgba(255, 255, 255, 0.85);
-  }
-
-  .sp-prompt {
-    color: #c9a227;
-  }
-
-  .sp-cmd {
-    overflow-wrap: anywhere;
-  }
-
-  .sp-cmd.typing::after {
-    content: '▍';
-    color: var(--retro-accent);
-    animation: retro-pulse 0.9s steps(1) infinite;
-  }
-
-  .sp-out {
-    padding: 0.9rem 1rem 0.4rem;
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 0.64rem;
-    line-height: 1.7;
-    color: rgba(255, 255, 255, 0.72);
-    overflow-x: auto;
-    scrollbar-width: thin;
-  }
-
-  /* pre per line, not on the container: the template's own whitespace
-     between lines must not render */
-  .sp-line {
-    display: block;
-    white-space: pre;
-    transition:
-      opacity 180ms ease,
-      transform 180ms ease;
-  }
-
-  .sp-fail {
-    color: #e2643a;
-  }
-
-  .sp-pass {
-    color: var(--retro-accent);
-  }
-
-  .sp-na {
-    color: var(--retro-gray);
-  }
-
-  .sp-result {
-    display: flex;
-    align-items: center;
-    gap: 1.2rem;
-    padding: 0.6rem 1rem 1rem;
-    transition: opacity 400ms ease;
-  }
-
-  .sp-dial {
-    flex: 0 0 auto;
-    width: 108px;
-    height: 108px;
-  }
-
-  .sp-tick {
-    stroke: rgba(3, 122, 104, 0.5);
-    stroke-width: 1;
-  }
-
-  .sp-tick-major {
-    stroke: rgba(255, 255, 255, 0.38);
-  }
-
-  /* --p: how far the needle has travelled toward the score (0 → 1).
-     No JS (or reduced motion) shows the landed reading; armed waits at 0. */
-  .sp {
-    --p: 1;
-  }
-
-  .sp.armed {
-    --p: 0;
-  }
-
-  .sp.armed.done {
-    --p: 1;
-  }
-
-  .sp-arc {
-    fill: none;
-    stroke: #c9a227;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-dasharray: calc(var(--arc) * 1px) 999px;
-    stroke-dashoffset: calc(var(--arc) * (1 - var(--p) * var(--score) / 100) * 1px);
-    transform: rotate(135deg);
-    transform-origin: 64px 64px;
-    filter: drop-shadow(0 0 3px rgba(201, 162, 39, 0.5));
-    transition: stroke-dashoffset 1600ms var(--retro-ease);
-  }
-
-  .sp-hand {
-    stroke: #c9a227;
-    fill: #c9a227;
-    stroke-width: 1.4;
-    stroke-linecap: round;
-    transform-origin: 64px 64px;
-    transform: rotate(calc(-135deg + var(--p) * var(--score) * 2.7deg));
-    transition: transform 1600ms var(--retro-ease);
-  }
-
-  .sp-value {
-    font-family: var(--retro-font-display);
-    font-size: 20px;
-    letter-spacing: 0.08em;
-    fill: var(--retro-text);
-  }
-
-  .sp-of {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 7px;
-    letter-spacing: 0.2em;
-    fill: var(--retro-gray);
-  }
-
-  .sp-verdict {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 0.64rem;
-    line-height: 1.6;
-    color: #e2643a;
-    margin-bottom: 0.45rem;
-  }
-
-  .sp-source {
-    font-size: 0.6rem;
-    letter-spacing: 0.12em;
-    color: var(--retro-gray);
-    margin-bottom: 0.6rem;
-  }
-
-  .sp-replay {
-    font-size: 0.6rem;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    color: var(--retro-accent);
-    background: none;
-    border: none;
-    padding: 0;
-    cursor: pointer;
-    transition: color var(--retro-dur-fast) ease;
-  }
-
-  .sp-replay:hover,
-  .sp-replay:focus-visible {
-    color: #c9a227;
-  }
-
-  /* armed: the readout waits off-screen, then plays line by line */
-  .sp.armed .sp-line {
-    opacity: 0;
-    transform: translateY(3px);
-  }
-
-  .sp.armed .sp-line.on {
-    opacity: 1;
-    transform: none;
-  }
-
-  .sp.armed .sp-result {
-    opacity: 0.25;
-  }
-
-  .sp.armed.done .sp-result {
-    opacity: 1;
-  }
-
-  /* phones: the long phase lines wrap; the verdict table (~46 cols) fits */
-  @media (max-width: 640px) {
-    .sp-out {
-      font-size: 0.56rem;
-      padding-inline: 0.8rem;
-    }
-    .sp-line {
-      white-space: pre-wrap;
-      /* a wrapped phase line hangs under its label, not under "Phase" */
-      padding-left: 4ch;
-      text-indent: -4ch;
-    }
-    .sp-result {
-      gap: 0.9rem;
-    }
-    .sp-dial {
-      width: 92px;
-      height: 92px;
-    }
-  }
-
-  #pt-preview img {
+  .pt-thumb img,
+  .pt-thumb :global(svg) {
     display: block;
     width: 100%;
-    height: auto;
+    height: 100%;
+    transition: transform 1400ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* the particle rests at a subtle glow… */
+  .pt-thumb :global(.pv-glow) {
+    opacity: 0.5;
+    transform-box: fill-box;
+    transform-origin: center;
+    transition:
+      opacity 900ms ease,
+      transform 1400ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* …and kindles under the hand: full glow, a slow swell, the sketch
+     drifting a touch closer */
+  .pt-cell:hover .pt-thumb :global(.pv-glow),
+  .pt-cell:focus-within .pt-thumb :global(.pv-glow) {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+
+  .pt-cell:hover .pt-thumb img,
+  .pt-cell:hover .pt-thumb :global(svg) {
+    transform: scale(1.025);
+  }
+
+  /* touch screens can't hover: a card's particle lifts as it comes into view */
+  @media (hover: none) {
+    .pt-cell.in-view .pt-thumb :global(.pv-glow) {
+      opacity: 0.85;
+    }
   }
 
 </style>
@@ -791,52 +569,5 @@ const spec = featured?.specimen;
       { threshold: 0.2, rootMargin: '0px 0px -6% 0px' }
     );
     rows.forEach((row) => observer.observe(row));
-  }
-
-  // floating hover preview — pointer devices only
-  const preview = document.getElementById('pt-preview');
-  const previewImg = preview?.querySelector('img');
-  if (preview && previewImg && matchMedia('(hover: hover)').matches && !reducedMotion) {
-    let targetX = 0;
-    let targetY = 0;
-    let x = 0;
-    let y = 0;
-    let raf = 0;
-
-    const glide = (): void => {
-      x += (targetX - x) * 0.18;
-      y += (targetY - y) * 0.18;
-      preview.style.left = `${x.toFixed(1)}px`;
-      preview.style.top = `${y.toFixed(1)}px`;
-      raf = Math.abs(targetX - x) + Math.abs(targetY - y) > 0.4 ? requestAnimationFrame(glide) : 0;
-    };
-
-    document.querySelectorAll<HTMLElement>('.pt-cell').forEach((cell) => {
-      cell.addEventListener('pointerenter', (e) => {
-        previewImg.src = cell.dataset.image ?? '';
-        targetX = x = e.clientX + 26;
-        targetY = y = e.clientY - 110;
-        preview.classList.add('show');
-        if (!raf) raf = requestAnimationFrame(glide);
-      });
-      cell.addEventListener('pointermove', (e) => {
-        targetX = Math.min(e.clientX + 26, window.innerWidth - 340);
-        targetY = Math.max(16, e.clientY - 110);
-        if (!raf) raf = requestAnimationFrame(glide);
-      });
-      cell.addEventListener('pointerleave', () => {
-        preview.classList.remove('show');
-      });
-    });
-
-    // scrolling moves the page under a stationary cursor — hide the
-    // preview rather than letting it hang over the wrong row
-    window.addEventListener(
-      'scroll',
-      () => {
-        preview.classList.remove('show');
-      },
-      { passive: true }
-    );
   }
 </script>

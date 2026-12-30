@@ -33,8 +33,10 @@ export interface Project {
   stack: string[];
   /** optional external link (repo, demo, paper) */
   link?: string;
-  /** hover preview image under public/ — template placeholder until you add real shots */
+  /** fallback preview image under public/ (used only when there's no `preview`) */
   image?: string;
+  /** a particle sketch in src/assets/previews/<name>.svg, inlined at the top of the card */
+  preview?: string;
   /** flagship: rendered as a wide specimen panel above the grid */
   featured?: boolean;
   /** fixed atom glyph; without one, a project's glyph follows its grid position */
@@ -312,23 +314,82 @@ export const content: RetroContent = {
         verdict: 'FAIL: score 81 meets pass threshold 75, but 2 checks failed.',
       },
     },
-    // This site. A fixed glyph keeps every positional glyph below unchanged.
+    // The rest, from Projects Links.txt (Dec 2026). Every card carries a fixed
+    // glyph so the list can change without reshuffling atoms; Facial Expression
+    // keeps 2 rings / 37° because the terminal footer copies that glyph.
+    // Previews are particle sketches (scripts/make_previews.py → src/assets/previews/).
     {
       name: 'ProjectOrbit',
       description: 'This site — a terminal-first portfolio with a RAG assistant',
       stack: ['Astro', 'TypeScript', 'RAG · ChromaDB', 'Groq', 'AWS'],
       link: 'https://github.com/SMWundefined/ProjectOrbit',
+      links: [
+        { label: 'Source', url: 'https://github.com/SMWundefined/ProjectOrbit' },
+        { label: 'Live', url: 'https://wadoodsultan.com' },
+      ],
+      preview: 'orbit',
       glyph: { rings: 3, tilt: 90 },
     },
-    // From answers.txt Section 6. No repo/demo links or screenshots were provided,
-    // so `link`/`image` are omitted. Descriptions are the subtitles you gave.
-    { name: 'US Road Traffic Severity Prediction', description: 'Machine Learning', stack: ['Python', 'AWS', 'API', 'Docker', 'Jenkins', 'Flask', 'S3'] },
-    { name: 'Facial Expression Recognition System', description: 'Machine Learning · Research Paper', stack: ['Python', 'HAAR Filters', 'CNN Algorithm', 'OpenCV', 'FisherFaceRecognizer'] },
-    { name: 'Udagram Image Filter', description: 'Node.js Cloud-Based', stack: ['NodeJS', 'API', 'TypeScript', 'AWS', 'RESTful', 'Git', 'SQL', 'Jenkins'] },
-    { name: 'Code Editor', description: 'Web React JS', stack: ['React JS', 'HTML/CSS', 'JavaScript', 'API', 'Git', 'Terraform', 'Vercel'] },
-    { name: 'Geotagging Website', description: 'Three-tier React JS Web Application', stack: ['React JS', 'OAuth', 'Google Cloud Platform', 'Ansible', 'MongoDB'] },
-    { name: 'eCommerce Desktop Application', description: 'Electron JS', stack: ['ElectronJS', 'HTML', 'Materialize CSS', 'Linux', 'Desktop App'] },
-    { name: 'Message Data Streaming', description: 'Apache Kafka', stack: ['Python', 'Zookeeper', 'Git', 'Kafka', 'Big Data'] },
+    {
+      name: 'Code Editor',
+      description: 'Live HTML, CSS and JavaScript editor in React',
+      stack: ['React JS', 'HTML/CSS', 'JavaScript', 'API', 'Git', 'Terraform', 'Vercel'],
+      link: 'https://react-codeeditor-edwvqggcw.vercel.app/',
+      links: [
+        { label: 'Live', url: 'https://react-codeeditor-edwvqggcw.vercel.app/' },
+        { label: 'Source', url: 'https://github.com/SMWundefined/react_codeeditor' },
+      ],
+      preview: 'code-editor',
+      glyph: { rings: 1, tilt: 0 },
+    },
+    {
+      name: 'Employee Retention Analysis',
+      description: 'Data mining on an employee satisfaction survey',
+      stack: ['Python', 'pandas', 'scikit-learn', 'DBSCAN · PCA', 'ARIMA', 'Jupyter'],
+      link: 'https://github.com/SMWundefined/DataMining_EmployeeRetention',
+      links: [{ label: 'Source', url: 'https://github.com/SMWundefined/DataMining_EmployeeRetention' }],
+      preview: 'employee-retention',
+      glyph: { rings: 3, tilt: 148 },
+    },
+    {
+      name: 'Facial Expression Recognition System',
+      description: 'Machine Learning · Research Paper',
+      stack: ['Python', 'HAAR Filters', 'CNN Algorithm', 'OpenCV', 'FisherFaceRecognizer'],
+      link: 'https://www.irjges.com/Volume3Issue1/paper12.pdf',
+      links: [{ label: 'Paper', url: 'https://www.irjges.com/Volume3Issue1/paper12.pdf' }],
+      preview: 'facial-expression',
+      glyph: { rings: 2, tilt: 37 },
+    },
+    {
+      name: 'Hack the Outbreak',
+      description: 'Hackathon · IoT robots for a measles outbreak, with Biology and Nursing majors',
+      stack: ['Arduino', 'C++', 'DHT11', 'PIR sensor', 'Servo', 'LCD'],
+      link: 'https://github.com/SMWundefined/Hack-the-Outbreak',
+      links: [
+        { label: 'Source', url: 'https://github.com/SMWundefined/Hack-the-Outbreak' },
+        { label: 'Sensors', url: 'https://github.com/SMWundefined/Temp-LCD-PIR-Servo-Sensors' },
+      ],
+      preview: 'hack-the-outbreak',
+      glyph: { rings: 1, tilt: 111 },
+    },
+    {
+      name: 'Internet of Things Lab',
+      description: 'Arduino and Raspberry Pi projects — BLE, LoRa, IFTTT',
+      stack: ['Arduino', 'Raspberry Pi', 'BLE', 'LoRa', 'IFTTT', 'C++'],
+      link: 'https://github.com/SMWundefined/Internet-of-Things',
+      links: [{ label: 'Source', url: 'https://github.com/SMWundefined/Internet-of-Things' }],
+      preview: 'iot-lab',
+      glyph: { rings: 2, tilt: 74 },
+    },
+    {
+      name: 'Supermarket List',
+      description: 'Electron desktop app with a custom menu and multiple windows',
+      stack: ['ElectronJS', 'HTML', 'Materialize CSS', 'Desktop App'],
+      link: 'https://github.com/SMWundefined/Supermarket-list-ElectronJS',
+      links: [{ label: 'Source', url: 'https://github.com/SMWundefined/Supermarket-list-ElectronJS' }],
+      preview: 'supermarket-list',
+      glyph: { rings: 3, tilt: 5 },
+    },
   ],
 
   skills: [
