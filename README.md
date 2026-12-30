@@ -180,9 +180,9 @@ The chat endpoint picks its generator from one env var — no code changes:
 | **Local Ollama** (dev / offline) | `GROQ_API_KEY=` (empty) — uses `OLLAMA_HOST`/`OLLAMA_MODEL` |
 | **Homelab server** | `GROQ_API_KEY=` (empty) and `OLLAMA_HOST=http://your-homelab-host:11434` — any machine running Ollama works, including over Tailscale/WireGuard |
 
-After editing the env on EC2, re-run `bash setup-ec2.sh` (env values are
-inlined into the server bundle at build time, so a rebuild + restart is the
-reliable path — the script does both).
+After editing the env on EC2, `sudo systemctl restart orbit-web` is enough:
+the chat API reads its config at runtime (`getSecret`), so nothing from
+`.env` — secrets included — is baked into the server bundle.
 
 ## Docker
 

@@ -11,16 +11,19 @@
 // X-Orbit-Provider names the LLM backend that answered: "groq" | "ollama".
 
 import type { APIRoute } from 'astro';
+import { getSecret } from 'astro:env/server';
 import Groq from 'groq-sdk';
 import { appendFile, mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
 export const prerender = false;
 
-// Vite inlines import.meta.env at build time; process.env covers images
-// built without a .env (Docker) where config arrives at container runtime.
+// Config is read at runtime, never inlined: getSecret reads the .env file in
+// dev and process.env in production (systemd EnvironmentFile / compose
+// env_file). Don't touch import.meta.env dynamically here — Vite would bake
+// every .env value, secrets included, into the server bundle at build time.
 function env(key: string): string {
-  return import.meta.env[key] ?? process.env[key] ?? '';
+  return getSecret(key) ?? '';
 }
 
 const RAG_SERVER_URL = env('RAG_SERVER_URL') || 'http://127.0.0.1:8001';

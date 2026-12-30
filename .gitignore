@@ -13,10 +13,18 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
+# runtime chat log (CHAT_LOG_FILE) — visitor queries, never committed
+logs/
+*.jsonl
+
 # environment variables — never commit real credentials
 .env
 .env.*
 !.env.example
+
+# keys and certificates
+*.pem
+*.key
 
 # personal data files — local only, never committed (any directory)
 **/professional.md
