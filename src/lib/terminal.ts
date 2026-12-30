@@ -352,17 +352,22 @@ export function initTerminal(): void {
     // high-water mark of the viewport height = "no keyboard" baseline;
     // reset on rotate so landscape isn't judged against portrait
     let tallest = 0;
+    const footer = document.getElementById('term-footer');
     const fitToViewport = () => {
       tallest = Math.max(tallest, vv.height);
       const keyboardUp = tallest - vv.height > 120;
       if (keyboardUp) {
+        // the window takes the whole visible area, over the footer strip —
+        // hide the footer so it can't sit on top of the prompt line
         terminalWindow.style.height = `${vv.height}px`;
         terminalWindow.style.alignSelf = 'flex-start';
         terminalWindow.style.transform = `translateY(${vv.offsetTop}px)`;
+        if (footer) footer.style.display = 'none';
       } else {
         terminalWindow.style.height = '';
         terminalWindow.style.alignSelf = '';
         terminalWindow.style.transform = '';
+        if (footer) footer.style.display = '';
       }
       scrollToBottom();
     };

@@ -5,7 +5,7 @@ const host = import.meta.env.PUBLIC_TERMINAL_HOST ?? 'orbit';
 const title = import.meta.env.PUBLIC_SITE_TITLE ?? `${user}@${host}: ~`;
 ---
 
-<div id="term-page" class="relative flex min-h-screen items-center justify-center overflow-hidden bg-page p-0 font-mono sm:p-6">
+<div id="term-page" class="relative flex h-dvh items-center justify-center overflow-hidden bg-page p-0 font-mono sm:h-auto sm:min-h-screen sm:p-6">
   <!-- Ambient backdrop: racing green + gold glows, pointer parallax -->
   <div id="backdrop" aria-hidden="true" class="pointer-events-none absolute inset-0 will-change-transform">
     <div class="animate-glow-drift absolute -top-1/3 -left-1/4 h-[70vmax] w-[70vmax] rounded-full bg-accent-green/30 blur-[120px]"></div>
@@ -19,7 +19,7 @@ const title = import.meta.env.PUBLIC_SITE_TITLE ?? `${user}@${host}: ~`;
 
   <div
     id="terminal-window"
-    class="animate-fade-in relative flex h-dvh w-full max-w-4xl flex-col overflow-hidden bg-term-bg shadow-2xl sm:h-[85vh] sm:rounded-xl sm:border sm:border-term-border"
+    class="animate-fade-in relative flex h-[calc(100dvh-1.75rem)] w-full max-w-4xl flex-col self-start overflow-hidden bg-term-bg shadow-2xl sm:h-[85vh] sm:self-auto sm:rounded-xl sm:border sm:border-term-border"
   >
     <!-- Title bar -->
     <div class="flex items-center justify-between border-b border-term-border bg-term-chrome px-4 py-2.5">
@@ -73,6 +73,28 @@ const title = import.meta.env.PUBLIC_SITE_TITLE ?? `${user}@${host}: ~`;
       </div>
     </div>
   </div>
+
+  <!-- Footer: the Facial Expression Recognition atom from /retro#projects
+       (project #2 → two rings, 37° tilt), shrunk to inline size. On mobile
+       the window above reserves a 1.75rem strip for it; on sm+ it sits in
+       the gap under the 85vh window. -->
+  <footer
+    id="term-footer"
+    class="pointer-events-none absolute inset-x-0 bottom-0 flex h-7 items-center justify-center select-none sm:h-auto sm:pb-3"
+  >
+    <p class="flex items-center gap-2 text-[11px] tracking-wide text-term-muted">
+      Made with
+      <span class="ft-atom" aria-hidden="true">
+        <span class="ft-nucleus"></span>
+        <span class="ft-ring ft-ring-1"></span>
+        <span class="ft-ring ft-ring-2"></span>
+        <span class="ft-orbit ft-orbit-1"><span class="ft-electron ft-e-gold"></span></span>
+        <span class="ft-orbit ft-orbit-2"><span class="ft-electron ft-e-teal"></span></span>
+      </span>
+      <span class="sr-only">an atom</span>
+      by <span class="text-accent-gold">Wadood</span>
+    </p>
+  </footer>
 </div>
 
 <!-- wormhole layers: outside #term-page so the collapse doesn't drag them -->
@@ -87,6 +109,103 @@ const title = import.meta.env.PUBLIC_SITE_TITLE ?? `${user}@${host}: ~`;
   <span class="wt-line wt-h" style="--y: -30vh; --d: 120ms;"></span>
   <span class="wt-line wt-h" style="--y: 26vh; --d: 210ms;"></span>
 </div>
+
+<style>
+  /* Same geometry as .pt-glyph on /retro#projects (rings-2 variant),
+     scaled from 44px down to 18px; retro teal kept so it reads as the
+     same atom, gold electron matches the page accent. */
+  .ft-atom {
+    position: relative;
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    transform: rotate(37deg);
+  }
+
+  .ft-nucleus {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 3px;
+    height: 3px;
+    margin: -1.5px;
+    border-radius: 9999px;
+    background: #06a48c;
+    box-shadow: 0 0 5px rgba(3, 122, 104, 0.7);
+  }
+
+  .ft-ring {
+    position: absolute;
+    inset: 1.5px;
+    border: 1px solid rgba(6, 164, 140, 0.35);
+    border-radius: 9999px;
+  }
+
+  .ft-ring-1 {
+    transform: scaleY(0.42);
+  }
+
+  .ft-ring-2 {
+    transform: scaleX(0.36) rotate(9deg);
+  }
+
+  .ft-orbit {
+    position: absolute;
+    inset: 1.5px;
+  }
+
+  .ft-orbit-1 {
+    transform: scaleY(0.42);
+    animation: ft-spin-1 5.5s linear infinite;
+  }
+
+  .ft-orbit-2 {
+    transform: scaleX(0.36) rotate(9deg);
+    animation: ft-spin-2 3.8s linear infinite reverse;
+  }
+
+  .ft-electron {
+    position: absolute;
+    top: -1px;
+    left: 50%;
+    width: 2px;
+    height: 2px;
+    margin-left: -1px;
+    border-radius: 9999px;
+  }
+
+  .ft-e-gold {
+    background: var(--color-accent-gold);
+    box-shadow: 0 0 4px rgba(201, 162, 39, 0.8);
+  }
+
+  .ft-e-teal {
+    background: #06a48c;
+    box-shadow: 0 0 4px rgba(3, 122, 104, 0.85);
+  }
+
+  @keyframes ft-spin-1 {
+    to {
+      transform: scaleY(0.42) rotate(360deg);
+    }
+  }
+
+  @keyframes ft-spin-2 {
+    from {
+      transform: scaleX(0.36) rotate(9deg);
+    }
+    to {
+      transform: scaleX(0.36) rotate(369deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ft-orbit-1,
+    .ft-orbit-2 {
+      animation: none;
+    }
+  }
+</style>
 
 <script>
   // "Last login" is the visitor's arrival time, not the build's.
