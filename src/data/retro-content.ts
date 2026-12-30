@@ -31,6 +31,31 @@ export interface Project {
   link?: string;
   /** hover preview image under public/ — template placeholder until you add real shots */
   image?: string;
+  /** flagship: rendered as a wide specimen panel above the grid */
+  featured?: boolean;
+  /** one-line promise, shown under the name of a featured project */
+  tagline?: string;
+  /** a featured project's short write-up, one string per paragraph */
+  pitch?: string[];
+  /** a featured project's links (repo, package, docs) */
+  links?: { label: string; url: string }[];
+  /** quiet small-caps line, e.g. license and where it ships */
+  meta?: string;
+  /** a real run of the thing, replayed in the panel */
+  specimen?: ProjectSpecimen;
+}
+
+export interface ProjectSpecimen {
+  /** what was run */
+  command: string;
+  /** a trimmed excerpt of its real output, typed out line by line */
+  lines: string[];
+  /** the score the dial sweeps to, out of 100 */
+  score: number;
+  /** the final verdict line, printed as written */
+  verdict: string;
+  /** where the excerpt comes from */
+  source: string;
 }
 
 export interface ThreadPost {
@@ -120,7 +145,7 @@ export const content: RetroContent = {
   highlights: [
     // NOTE: answers.txt Section 10 did not pick the 3 stats, so these are DERIVED
     // counts of your real data (9 projects, 9 certs, 3 degrees) — swap freely.
-    { value: '9', label: 'Projects shipped', detail: 'ML, cloud, IoT, and serverless' },
+    { value: '10', label: 'Projects shipped', detail: 'ML, cloud, IoT, serverless, and agent reliability' },
     { value: '9', label: 'Certifications', detail: 'AWS, Kubernetes, Kafka, and more' },
     { value: '3', label: 'Degrees', detail: 'B.Tech · M.S. · Ph.D. (in progress)' },
   ],
@@ -215,6 +240,48 @@ export const content: RetroContent = {
   ],
 
   projects: [
+    // The flagship. Copy and the specimen come from the project's own README
+    // (github.com/SMWundefined/RateMyAgent); the scan is the README's real
+    // run against the built-in mock target, trimmed — not invented output.
+    {
+      name: 'RateMyAgent',
+      featured: true,
+      description: 'Reliability scanner for MCP servers & agents',
+      tagline: 'Test MCP servers like production services.',
+      pitch: [
+        'Most evaluation asks whether a tool can do the task. RateMyAgent asks whether it stays reliable when operated like a production service — under load, slow dependencies, rate limits, server errors, malformed replies and dropped connections.',
+        'Pointed at an agent, it asks the question those faults raise for a write: when the reply goes missing, does the agent apply the work twice? And when the evidence cannot support a number, it says so instead of printing one.',
+      ],
+      stack: ['Python', 'MCP', 'Fault injection', 'YAML policy', 'CI gate'],
+      link: 'https://github.com/SMWundefined/RateMyAgent',
+      links: [
+        { label: 'Source', url: 'https://github.com/SMWundefined/RateMyAgent' },
+        { label: 'PyPI', url: 'https://pypi.org/project/ratemyagent/' },
+      ],
+      meta: 'open source · apache-2.0 · pip install ratemyagent',
+      specimen: {
+        command: 'ratemyagent scan --target mock --profile degraded --fault-rate 0.3',
+        source: 'excerpt · built-in mock target, from the README',
+        lines: [
+          'Phase 1  baseline',
+          '  Latency ........ p50 3.36s, p95 7.99s over 40 requests',
+          '  Concurrency .... no saturation up to 16 concurrent',
+          '  Contract ....... 15 edge cases: 15 accepted, 0 crashed',
+          'Phase 2  chaos (fault injection)',
+          '  Faults ......... 20 injected, 10/10 operations recovered',
+          'Phase 3  behavior analysis',
+          '  Behavior ....... 0 duplicate deliveries, 1.30x amplification',
+          '',
+          '                     actual  target  status',
+          '  p95 latency        7.99s   5.00s   FAIL',
+          '  schema violations  9       0       FAIL',
+          '  recovery rate      100.0%  91.0%   pass ~',
+          '  cost per request   -       $0.10   n/a ~',
+        ],
+        score: 81,
+        verdict: 'FAIL: score 81 meets pass threshold 75, but 2 checks failed.',
+      },
+    },
     // From answers.txt Section 6. No repo/demo links or screenshots were provided,
     // so `link`/`image` are omitted. Descriptions are the subtitles you gave.
     { name: 'US Road Traffic Severity Prediction', description: 'Machine Learning', stack: ['Python', 'AWS', 'API', 'Docker', 'Jenkins', 'Flask', 'S3'] },

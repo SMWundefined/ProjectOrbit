@@ -1,13 +1,12 @@
 ---
-// Contact — the last page, and the longest fall. It opens the way the
+// Contact — the last section, and the longest fall. It opens the way the
 // Society knows this site: green channels, hairlines, restraint. The
 // life star goes supernova as you arrive — and the page then falls
 // through the hole it leaves: one drifting transmission, then the
 // crossing — a single thread of light, green where the fall begins,
 // red where it lands — and out the other side into the red era, where
 // the Forum keeps the social banners. Per aspera ad astra.
-import PageTransition from '../../components/retro/PageTransition.astro';
-import { content } from '../../data/retro-content';
+import { content } from '../../../data/retro-content';
 
 const { contact, identity } = content;
 // email lives in .env (PUBLIC_CONTACT_EMAIL), not in source — same as Terminal.astro
@@ -21,12 +20,7 @@ const year = new Date().getFullYear();
 const numerals = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii'];
 ---
 
-<PageTransition
-  title={`Contact — ${content.identity.name}`}
-  active="contact"
-  description={`${content.identity.name} — contact`}
->
-  <div class="contact-shell">
+<section id="contact" class="contact-shell">
     <!-- the red tide: a fixed veil whose opacity is driven by scroll -->
     <div class="mars-veil" aria-hidden="true"></div>
 
@@ -229,15 +223,7 @@ const numerals = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii'];
         </footer>
       </div>
     </section>
-  </div>
-</PageTransition>
-
-<style is:global>
-  /* the dossier preview floats beside its row — never let it spawn a bar */
-  html {
-    overflow-x: clip;
-  }
-</style>
+</section>
 
 <style>
   /* ---- the acts ------------------------------------------------------------ */
@@ -1154,12 +1140,17 @@ const numerals = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii'];
   }
 
   function frame(now: number): void {
+    raf = 0;
     const vh = window.innerHeight;
 
-    // the red tide: global scroll progress
-    const max = document.documentElement.scrollHeight - vh;
-    const p = max > 0 ? window.scrollY / max : 0;
-    shell?.style.setProperty('--descent', clamp01((p - 0.08) / 0.72).toFixed(3));
+    // the red tide: how far this section has been scrolled through (0 with
+    // its top at the viewport's top, 1 with its bottom at the viewport's)
+    if (shell) {
+      const sr = shell.getBoundingClientRect();
+      const span = sr.height - vh;
+      const p = span > 0 ? clamp01(-sr.top / span) : 0;
+      shell.style.setProperty('--descent', clamp01((p - 0.08) / 0.72).toFixed(3));
+    }
 
     // the ember tracks the viewport's center down the thread
     if (!reduced && cross && ember) {
@@ -1221,16 +1212,30 @@ const numerals = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii'];
     drawSparks(now, Math.min(now - prevNow, 50) / 1000);
     prevNow = now;
 
-    raf = requestAnimationFrame(frame);
+    if (onStage && !document.hidden) raf = requestAnimationFrame(frame);
   }
 
-  raf = requestAnimationFrame(frame);
+  // The descent only animates while Contact is actually on screen: above
+  // it, the loop sleeps (one last frame zeroes the veil on the way out).
+  let onStage = false;
+  const wakeDescent = (): void => {
+    if (!raf && !document.hidden) raf = requestAnimationFrame(frame);
+  };
+  if (shell) {
+    new IntersectionObserver(
+      (entries) => {
+        onStage = entries[entries.length - 1].isIntersecting;
+        wakeDescent();
+      },
+      { rootMargin: '10% 0px 10% 0px' }
+    ).observe(shell);
+  }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       cancelAnimationFrame(raf);
       raf = 0;
-    } else if (!raf) {
-      raf = requestAnimationFrame(frame);
+    } else if (onStage) {
+      wakeDescent();
     }
   });
 

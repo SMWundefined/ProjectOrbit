@@ -1,0 +1,251 @@
+---
+// Skills & Certifications. Skill categories on the left, the
+// certification ledger on the right (stacked on small screens). As the
+// section arrives the instruments ignite: pills light one after another
+// like stars coming on, and the ledger rules itself in, row by row.
+import { content } from '../../../data/retro-content';
+
+// a running index so the ignition sweeps through every pill in order
+let n = 0;
+const groups = content.skills.map((group) => ({
+  ...group,
+  items: group.items.map((item) => ({ item, i: n++ })),
+}));
+---
+
+<section id="skills" class="relative">
+  <div class="px-8 pt-24 pb-8 sm:px-16 lg:pt-28">
+    <div class="mx-auto max-w-5xl">
+      <p class="page-kicker mb-4 text-xs uppercase">05 — the instruments</p>
+      <h2 class="page-title">Skills & Certifications</h2>
+    </div>
+  </div>
+
+  <div class="px-8 pb-24 sm:px-16">
+    <div class="sk-field mx-auto grid max-w-5xl grid-cols-1 gap-x-16 gap-y-12 lg:grid-cols-[1fr_1.15fr]">
+      <!-- skills -->
+      <div>
+        {
+          groups.map((group) => (
+            <div class="sk-group">
+              <p class="sk-cat">{group.category}</p>
+              <ul class="sk-items">
+                {group.items.map(({ item, i }) => (
+                  <li style={`--i: ${i}`}>{item}</li>
+                ))}
+              </ul>
+            </div>
+          ))
+        }
+      </div>
+
+      <!-- certifications -->
+      <ul class="m-0 list-none p-0">
+        {
+          content.certifications.map((cert, i) => (
+            <li class="cal-row" style={`--i: ${i}`}>
+              <span class="cal-year">{cert.year}</span>
+              <span class="cal-name">{cert.name}</span>
+              <span class="cal-issuer">{cert.issuer}</span>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </div>
+</section>
+
+<style>
+  /* ---- skills ----------------------------------------------------------- */
+
+  .sk-group {
+    padding: 1.05rem 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .sk-cat {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+    color: var(--retro-gray);
+    margin-bottom: 0.65rem;
+    transition: color var(--retro-dur-fast) ease;
+  }
+
+  .sk-group:hover .sk-cat {
+    color: #c9a227;
+  }
+
+  .sk-items {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .sk-items li {
+    font-size: 0.66rem;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--retro-accent);
+    border: 1px solid rgba(3, 122, 104, 0.35);
+    border-radius: 9999px;
+    padding: 0.26rem 0.68rem;
+    transition:
+      border-color var(--retro-dur-fast) ease,
+      color var(--retro-dur-fast) ease;
+  }
+
+  .sk-items li:hover {
+    border-color: rgba(201, 162, 39, 0.55);
+    color: #c9a227;
+  }
+
+  /* ---- certifications ------------------------------------------------------ */
+
+  .cal-row {
+    display: flex;
+    align-items: baseline;
+    gap: 1.4rem;
+    padding: 0.72rem 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+  }
+
+  .cal-year {
+    font-family: var(--retro-font-display);
+    font-size: 0.78rem;
+    letter-spacing: 0.16em;
+    color: var(--retro-gray);
+    flex: 0 0 3rem;
+    transition: color var(--retro-dur-fast) ease;
+  }
+
+  .cal-row:hover .cal-year {
+    color: #c9a227;
+  }
+
+  .cal-name {
+    font-size: 0.9rem;
+    flex: 1;
+  }
+
+  .cal-issuer {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    color: var(--retro-accent);
+    white-space: nowrap;
+  }
+
+  @media (max-width: 640px) {
+    .cal-row {
+      flex-wrap: wrap;
+      gap: 0.3rem 1.2rem;
+    }
+    .cal-issuer {
+      flex-basis: 100%;
+      margin-left: 4.2rem;
+    }
+  }
+
+  /* ---- ignition: armed by JS, lit when the field enters the viewport ---
+     Hidden states apply only before lighting, and the animations fill
+     backwards — once played, plain styles (and their hovers) take over. */
+
+  .sk-field.armed:not(.lit) .sk-items li {
+    opacity: 0.12;
+    border-color: rgba(3, 122, 104, 0.12);
+  }
+
+  .sk-field.lit .sk-items li {
+    animation: sk-ignite 900ms var(--retro-ease) backwards;
+    animation-delay: calc(var(--i) * 38ms);
+  }
+
+  /* a star coming on: dark, a gold flash at the core, settling to teal */
+  @keyframes sk-ignite {
+    0% {
+      opacity: 0.12;
+      border-color: rgba(3, 122, 104, 0.12);
+      box-shadow: none;
+    }
+    35% {
+      opacity: 1;
+      color: #f0d78a;
+      border-color: rgba(201, 162, 39, 0.8);
+      box-shadow: 0 0 14px rgba(201, 162, 39, 0.35);
+    }
+    100% {
+      opacity: 1;
+      border-color: rgba(3, 122, 104, 0.35);
+      box-shadow: none;
+    }
+  }
+
+  /* the ledger rules itself in: each hairline draws, then its entry */
+  .sk-field.armed .cal-row {
+    position: relative;
+    border-top-color: transparent;
+  }
+
+  .sk-field.armed .cal-row::before {
+    content: '';
+    position: absolute;
+    top: -1px;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: rgba(255, 255, 255, 0.06);
+    transform-origin: left;
+  }
+
+  .sk-field.armed:not(.lit) .cal-row::before {
+    transform: scaleX(0);
+  }
+
+  .sk-field.armed:not(.lit) .cal-row > span {
+    opacity: 0;
+  }
+
+  .sk-field.lit .cal-row::before {
+    animation: cal-rule 700ms var(--retro-ease) backwards;
+    animation-delay: calc(240ms + var(--i) * 70ms);
+  }
+
+  .sk-field.lit .cal-row > span {
+    animation: cal-entry 500ms var(--retro-ease) backwards;
+    animation-delay: calc(420ms + var(--i) * 70ms);
+  }
+
+  @keyframes cal-rule {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  @keyframes cal-entry {
+    from {
+      opacity: 0;
+      transform: translateX(-6px);
+    }
+  }
+</style>
+
+<script>
+  // ignite once, the first time the instruments come into view
+  const field = document.querySelector<HTMLElement>('.sk-field');
+  if (field && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    field.classList.add('armed');
+    new IntersectionObserver(
+      (entries, io) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          field.classList.add('lit');
+          io.disconnect();
+        }
+      },
+      { threshold: 0.2 }
+    ).observe(field);
+  }
+</script>

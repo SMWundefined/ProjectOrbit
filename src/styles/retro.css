@@ -51,6 +51,26 @@
   font-weight: 500;
 }
 
+/* section heads: a short gold-to-green dash leads the kicker */
+.retro-page .page-kicker {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  color: var(--retro-accent);
+  letter-spacing: 0.35em;
+}
+
+.retro-page .page-kicker::before {
+  content: '';
+  width: 26px;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(201, 162, 39, 0.85), var(--retro-accent));
+}
+
+.retro-page .page-title {
+  font-size: clamp(2.1rem, 5.5vw, 3.6rem);
+}
+
 .retro-page ::selection {
   background: var(--retro-accent);
   color: var(--retro-bg);

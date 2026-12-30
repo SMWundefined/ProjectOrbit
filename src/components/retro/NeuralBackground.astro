@@ -221,15 +221,31 @@
       }
     });
 
+    // glow (shadowBlur) is the canvas's most expensive op; phones skip it
+    let glowFx = true;
+
     function resize(): void {
+      const prevWidth = width;
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       width = window.innerWidth;
       height = window.innerHeight;
+      glowFx = width >= 768;
       canvas!.width = Math.floor(width * dpr);
       canvas!.height = Math.floor(height * dpr);
       ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (!tryRestore()) seed();
+      if (tryRestore()) return;
+      // Re-seed only when the width really changes (rotation, desktop
+      // resize). A height-only change is the mobile address bar sliding
+      // in and out mid-scroll — keep the same field instead of scrambling.
+      if (prevWidth === 0 || Math.abs(width - prevWidth) > 40) seed();
+      if (!animate) draw(0, -1, 0);
     }
+
+    let resizeTimer = 0;
+    const onResize = (): void => {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(resize, 150);
+    };
 
     function placeHeart(minSep: number): [number, number] {
       const margin = 100;
@@ -563,7 +579,7 @@
           const isHead = k === 0;
           ctx!.fillStyle = `rgba(${c.r},${c.g},${c.b},${(fade * (isHead ? 1 : 0.5 * taper)).toFixed(3)})`;
           ctx!.shadowColor = `rgba(${c.r},${c.g},${c.b},0.9)`;
-          ctx!.shadowBlur = isHead ? 16 : 6 * taper;
+          ctx!.shadowBlur = glowFx ? (isHead ? 16 : 6 * taper) : 0;
           ctx!.beginPath();
           ctx!.arc(px, py, isHead ? 2.3 : 1.7 * taper, 0, Math.PI * 2);
           ctx!.fill();
@@ -577,7 +593,7 @@
           ctx!.strokeStyle = `rgba(${GOLD.r},${GOLD.g},${GOLD.b},0.75)`;
           ctx!.lineWidth = 1.2;
           ctx!.shadowColor = `rgba(${GOLD.r},${GOLD.g},${GOLD.b},0.9)`;
-          ctx!.shadowBlur = 8;
+          ctx!.shadowBlur = glowFx ? 8 : 0;
           ctx!.beginPath();
           ctx!.moveTo(p.x, p.y);
           ctx!.lineTo(p.x - p.vx * 7, p.y - p.vy * 7);
@@ -654,7 +670,7 @@
     }
 
     resize();
-    window.addEventListener('resize', resize);
+    window.addEventListener('resize', onResize);
 
     if (animate) {
       window.addEventListener(

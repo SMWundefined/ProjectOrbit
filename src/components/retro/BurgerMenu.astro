@@ -3,22 +3,9 @@
 // gold particle in orbit. Open: the ring collapses to a singularity, the
 // particle falls in, and two bent light rays form the ✕. The overlay is a
 // translucent veil — the neural field stays alive behind it — and choosing
-// a destination warps you there: the menu stretches past the viewer like
-// crossing a wormhole, then the page changes.
-interface Props {
-  /** key of the current page so the menu can mark it */
-  active?: 'about' | 'education' | 'experience' | 'projects' | 'skills' | 'contact';
-}
-const { active } = Astro.props;
-
-const links = [
-  { label: 'About', href: '/retro', key: 'about' },
-  { label: 'Experience', href: '/retro/experience', key: 'experience' },
-  { label: 'Education', href: '/retro/education', key: 'education' },
-  { label: 'Projects', href: '/retro/projects', key: 'projects' },
-  { label: 'Skills & Certs', href: '/retro/skills', key: 'skills' },
-  { label: 'Contact', href: '/retro/contact', key: 'contact' },
-] as const;
+// a destination collapses the hole while the page glides to that section.
+// The current section is marked by RetroShell's scroll observer.
+import { RETRO_SECTIONS } from './sections/sections';
 ---
 
 <button
@@ -39,11 +26,11 @@ const links = [
 <nav id="nav-overlay" aria-hidden="true">
   <ul>
     {
-      links.map((link, i) => (
+      RETRO_SECTIONS.map((section, i) => (
         <li class="menu-item" style={`--i: ${i}`}>
-          <a href={link.href} aria-current={active === link.key ? 'page' : undefined}>
+          <a href={`#${section.id}`} data-section={section.id}>
             <span class="index">0{i + 1}</span>
-            <span class="label">{link.label}</span>
+            <span class="label">{section.menuLabel}</span>
           </a>
         </li>
       ))
@@ -250,13 +237,13 @@ const links = [
   }
 
   #nav-overlay.warping ul {
-    animation: warp-fall 1000ms cubic-bezier(0.7, 0, 0.95, 0.4) forwards;
+    animation: warp-fall 520ms cubic-bezier(0.7, 0, 0.95, 0.4) forwards;
   }
 
   /* the well deepens as you fall */
   #nav-overlay.warping {
     background: rgba(0, 0, 0, 0.78);
-    transition: background 900ms ease-in;
+    transition: background 420ms ease-in;
   }
 
   .menu-item {
@@ -326,10 +313,10 @@ const links = [
     color: var(--retro-accent);
   }
 
-  .menu-item a[aria-current='page'] .label {
+  .menu-item a[aria-current] .label {
     color: var(--retro-accent);
   }
-  .menu-item a[aria-current='page'] .label::after {
+  .menu-item a[aria-current] .label::after {
     transform: scaleX(1);
     opacity: 0.5;
   }
@@ -385,22 +372,30 @@ const links = [
       if (e.key === 'Escape' && burger.classList.contains('open')) setOpen(false);
     });
 
-    // warp jump: stretch the menu past the viewer, then navigate
-    overlay.querySelectorAll('a').forEach((a) => {
+    // the jump: the menu falls into the singularity while the page glides
+    // to the chosen section behind the veil — no reload, no dead beat
+    overlay.querySelectorAll<HTMLAnchorElement>('a[data-section]').forEach((a) => {
       a.addEventListener('click', (e) => {
-        const href = a.getAttribute('href');
-        if (!href) return;
+        const id = a.dataset.section ?? '';
+        const target = document.getElementById(id);
+        if (!target) return;
         e.preventDefault();
-        if (a.getAttribute('aria-current') === 'page') {
-          setOpen(false);
-          return;
-        }
+        const go = (): void => {
+          target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+          history.replaceState(history.state, '', id === 'about' ? location.pathname : `#${id}`);
+        };
         if (reducedMotion) {
-          location.assign(href);
+          setOpen(false);
+          go();
           return;
         }
         overlay.classList.add('warping');
-        window.setTimeout(() => location.assign(href), 1000);
+        window.setTimeout(() => {
+          setOpen(false);
+          go();
+        }, 380);
+        // let the close transition finish before the menu resets
+        window.setTimeout(() => overlay.classList.remove('warping'), 1150);
       });
     });
 

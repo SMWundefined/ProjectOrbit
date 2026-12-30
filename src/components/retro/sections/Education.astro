@@ -1,0 +1,27 @@
+---
+// Education — timeline of degrees, newest first.
+import Timeline from '../Timeline.astro';
+import type { TimelineItem } from '../Timeline.astro';
+import { content } from '../../../data/retro-content';
+
+const items: TimelineItem[] = content.education.map((entry) => ({
+  heading: entry.title,
+  subheading: `${entry.institution} · ${entry.location}`,
+  period: entry.period,
+  bullets: entry.details,
+}));
+---
+
+<section id="education" class="relative">
+  <div class="px-8 pt-24 pb-6 sm:px-16 lg:pt-28">
+    <div class="mx-auto max-w-4xl">
+      <p class="page-kicker mb-4 text-xs uppercase">03 — the foundations</p>
+      <h2 class="page-title">Education</h2>
+    </div>
+  </div>
+
+  <div class="px-6 pb-16 sm:px-12">
+    <Timeline items={items} id="education" />
+  </div>
+</section>
+

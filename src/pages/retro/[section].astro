@@ -1,0 +1,39 @@
+---
+// The old per-section URLs (/retro/projects, …) from before /retro became
+// one page. Emitted as static HTML on purpose: /retro is served from S3 +
+// CloudFront, so Astro's `redirects` config (handled by the node server
+// when an adapter is set) would never run for these paths.
+import { RETRO_SECTIONS } from '../../components/retro/sections/sections';
+
+export function getStaticPaths() {
+  return RETRO_SECTIONS.filter((s) => s.id !== 'about').map((s) => ({
+    params: { section: s.id },
+  }));
+}
+
+const { section } = Astro.params;
+const target = `/retro#${section}`;
+const site = (import.meta.env.PUBLIC_WEBSITE_URL ?? 'https://wadoodsultan.com').replace(/\/$/, '');
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href={`${site}/retro`} />
+    <meta http-equiv="refresh" content={`0; url=${target}`} />
+    <title>Redirecting…</title>
+    <style>
+      html {
+        background: #000;
+      }
+    </style>
+    <script is:inline define:vars={{ target }}>
+      location.replace(target);
+    </script>
+  </head>
+  <body>
+    <a href={target} style="color:#037a68">Continue to {section}</a>
+  </body>
+</html>

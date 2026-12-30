@@ -1,0 +1,28 @@
+---
+// Experience — timeline of roles, newest first, with skill pills.
+import Timeline from '../Timeline.astro';
+import type { TimelineItem } from '../Timeline.astro';
+import { content } from '../../../data/retro-content';
+
+const items: TimelineItem[] = content.experience.map((entry) => ({
+  heading: entry.role,
+  subheading: `${entry.company} · ${entry.location}`,
+  period: entry.period,
+  bullets: entry.achievements,
+  tags: entry.skills,
+}));
+---
+
+<section id="experience" class="relative">
+  <div class="px-8 pt-24 pb-6 sm:px-16 lg:pt-28">
+    <div class="mx-auto max-w-4xl">
+      <p class="page-kicker mb-4 text-xs uppercase">02 — the work</p>
+      <h2 class="page-title">Experience</h2>
+    </div>
+  </div>
+
+  <div class="px-6 pb-16 sm:px-12">
+    <Timeline items={items} id="experience" />
+  </div>
+</section>
+

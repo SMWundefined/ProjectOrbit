@@ -1,0 +1,837 @@
+---
+// Projects & Certifications. Projects sit in a clean 2-3 column grid,
+// each led by an orbiting glyph (one, two, or three rings); hovering a
+// project floats a preview image beside the cursor. Certifications are
+// a tight two-column ledger.
+import { content } from '../../../data/retro-content';
+
+const PLACEHOLDER = '/retro/project-placeholder.svg';
+
+// the flagship gets the specimen panel; glyphs are numbered over the grid
+// alone, so every existing atom keeps its rings and tilt (the terminal
+// footer copies grid #2's)
+const featured = content.projects.find((p) => p.featured);
+const projects = content.projects
+  .filter((p) => !p.featured)
+  .map((p, i) => ({
+    ...p,
+    image: p.image ?? PLACEHOLDER,
+    rings: (i % 3) + 1,
+    tilt: (i * 37) % 180,
+  }));
+
+// colour the verdict words of the specimen; everything else stays plain
+const tokenize = (line: string): { text: string; cls?: string }[] =>
+  line
+    .split(/(FAIL|pass ~|n\/a ~)/)
+    .filter((t) => t !== '')
+    .map((text) => ({
+      text,
+      cls: text === 'FAIL' ? 'sp-fail' : text === 'pass ~' ? 'sp-pass' : text === 'n/a ~' ? 'sp-na' : undefined,
+    }));
+
+// the dial: 270° of travel, 50 ticks, a gold arc and hand to the score
+const DIAL_R = 52;
+const DIAL_ARC = 2 * Math.PI * DIAL_R * 0.75;
+const dialTicks = Array.from({ length: 51 }, (_, i) => -135 + i * 5.4);
+const spec = featured?.specimen;
+---
+
+<section id="projects" class="relative">
+  <div class="px-8 pt-24 pb-6 sm:px-16 lg:pt-28">
+    <div class="mx-auto max-w-5xl">
+      <p class="page-kicker mb-4 text-xs uppercase">04 — the collisions</p>
+      <h2 class="page-title">Projects</h2>
+    </div>
+  </div>
+
+  {
+    featured && (
+      <div class="px-8 pb-14 sm:px-16">
+        <article class="fp mx-auto grid max-w-5xl grid-cols-1 gap-x-14 gap-y-10 lg:grid-cols-[1fr_1.1fr]">
+          <div class="fp-copy">
+            <p class="fp-kicker">flagship · reliability engineering</p>
+            <h3 class="fp-name">{featured.name}</h3>
+            {featured.tagline && <p class="fp-tagline">{featured.tagline}</p>}
+            <div class="fp-pitch">
+              {featured.pitch?.map((para) => (
+                <p>{para}</p>
+              ))}
+            </div>
+            <ul class="pt-stack fp-stack">
+              {featured.stack.map((tech) => (
+                <li>{tech}</li>
+              ))}
+            </ul>
+            {featured.links && (
+              <p class="fp-links">
+                {featured.links.map((l) => (
+                  <a href={l.url} target="_blank" rel="noopener">
+                    {l.label}
+                    <span aria-hidden="true"> ↗</span>
+                  </a>
+                ))}
+              </p>
+            )}
+            {featured.meta && <p class="fp-meta">{featured.meta}</p>}
+          </div>
+
+          {spec && (
+            <figure class="sp" data-score={spec.score}>
+              <figcaption class="sp-bar">
+                <span class="sp-prompt" aria-hidden="true">
+                  $
+                </span>
+                <span class="sp-cmd" data-text={spec.command}>
+                  {spec.command}
+                </span>
+              </figcaption>
+              <div class="sp-out" role="group" aria-label={`Sample scan output, ${spec.source}`}>
+                {spec.lines.map((line) => (
+                  <span class="sp-line">
+                    {line === ''
+                      ? ' '
+                      : tokenize(line).map((t) => (t.cls ? <span class={t.cls}>{t.text}</span> : t.text))}
+                  </span>
+                ))}
+              </div>
+              <div class="sp-result">
+                <svg class="sp-dial" viewBox="0 0 128 128" role="img" aria-label={`Score ${spec.score} out of 100`}>
+                  {dialTicks.map((deg, i) => (
+                    <line
+                      class={i % 5 === 0 ? 'sp-tick sp-tick-major' : 'sp-tick'}
+                      x1="64"
+                      y1={i % 5 === 0 ? 7 : 9}
+                      x2="64"
+                      y2="14"
+                      transform={`rotate(${deg.toFixed(1)} 64 64)`}
+                    />
+                  ))}
+                  <circle
+                    class="sp-arc"
+                    cx="64"
+                    cy="64"
+                    r={DIAL_R}
+                    style={`--arc: ${DIAL_ARC.toFixed(1)}; --score: ${spec.score};`}
+                  />
+                  <g class="sp-hand" style={`--score: ${spec.score};`}>
+                    <line x1="64" y1="64" x2="64" y2="22" />
+                    <circle cx="64" cy="64" r="2.6" />
+                  </g>
+                  <text class="sp-value" x="64" y="88" text-anchor="middle">
+                    {spec.score}
+                  </text>
+                  <text class="sp-of" x="64" y="100" text-anchor="middle">
+                    / 100
+                  </text>
+                </svg>
+                <div class="sp-verdict-wrap">
+                  <p class="sp-verdict">{spec.verdict}</p>
+                  <p class="sp-source">{spec.source}</p>
+                  <button type="button" class="sp-replay">
+                    <span aria-hidden="true">↻</span> replay the scan
+                  </button>
+                </div>
+              </div>
+            </figure>
+          )}
+        </article>
+      </div>
+    )
+  }
+
+  <div class="px-8 pb-16 sm:px-16">
+    <ol class="mx-auto grid max-w-5xl list-none grid-cols-1 gap-x-10 p-0 sm:grid-cols-2 xl:grid-cols-3">
+      {
+        projects.map((project) => (
+          <li class="pt-cell" data-image={project.image} style={`--tilt: ${project.tilt}deg`}>
+            <div class={`pt-glyph rings-${project.rings}`} aria-hidden="true">
+              <span class="pt-nucleus"></span>
+              <span class="pt-ring pt-ring-1"></span>
+              <span class="pt-ring pt-ring-2"></span>
+              <span class="pt-ring pt-ring-3"></span>
+              <span class="pt-orbit pt-orbit-1">
+                <span class="pt-electron pt-e-gold"></span>
+              </span>
+              <span class="pt-orbit pt-orbit-2">
+                <span class="pt-electron pt-e-teal"></span>
+              </span>
+            </div>
+            <h3 class="pt-name">
+              {project.link ? (
+                <a href={project.link} target="_blank" rel="noopener">
+                  {project.name}
+                  <span class="pt-ext" aria-hidden="true">
+                    ↗
+                  </span>
+                </a>
+              ) : (
+                project.name
+              )}
+            </h3>
+            <p class="pt-desc">{project.description}</p>
+            <ul class="pt-stack">
+              {project.stack.map((tech) => (
+                <li>{tech}</li>
+              ))}
+            </ul>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+
+  <!-- floating hover preview -->
+  <div id="pt-preview" aria-hidden="true">
+    <img src={PLACEHOLDER} alt="" width="320" height="200" />
+  </div>
+</section>
+
+<style>
+  /* ---- project cells: hairline-topped columns, no boxes ----------------- */
+
+  .pt-cell {
+    padding: 1.4rem 0 1.6rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    opacity: 0;
+    transform: translateY(18px);
+    transition:
+      opacity 700ms var(--retro-ease),
+      transform 700ms var(--retro-ease);
+  }
+
+  .pt-cell.in-view {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* the glyph: nucleus + up to three rings at different attitudes */
+  .pt-glyph {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    margin-bottom: 1.1rem;
+    transform: rotate(var(--tilt));
+  }
+
+  .pt-nucleus {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 5px;
+    height: 5px;
+    margin: -2.5px;
+    border-radius: 9999px;
+    background: var(--retro-accent);
+    box-shadow: 0 0 8px rgba(3, 122, 104, 0.7);
+  }
+
+  .pt-ring {
+    position: absolute;
+    inset: 4px;
+    border: 1px solid rgba(3, 122, 104, 0.3);
+    border-radius: 9999px;
+    display: none;
+  }
+
+  /* ring attitudes: flat ellipse, near-PERPENDICULAR vertical ellipse,
+     and a tight tilted inner — different geometry per atom */
+  .pt-ring-1 {
+    transform: scaleY(0.42);
+  }
+
+  .pt-ring-2 {
+    transform: scaleX(0.36) rotate(9deg);
+  }
+
+  .pt-ring-3 {
+    inset: 9px;
+    transform: scaleY(0.34) rotate(-49deg);
+  }
+
+  .rings-1 .pt-ring-1,
+  .rings-2 .pt-ring-1,
+  .rings-2 .pt-ring-2,
+  .rings-3 .pt-ring-1,
+  .rings-3 .pt-ring-2,
+  .rings-3 .pt-ring-3 {
+    display: block;
+  }
+
+  .pt-orbit {
+    position: absolute;
+    inset: 4px;
+  }
+
+  .pt-orbit-1 {
+    transform: scaleY(0.42);
+    animation: pt-spin-1 5.5s linear infinite;
+  }
+
+  /* second electron rides the perpendicular ring, counter-rotating */
+  .pt-orbit-2 {
+    display: none;
+    transform: scaleX(0.36) rotate(9deg);
+    animation: pt-spin-2 3.8s linear infinite reverse;
+  }
+
+  .rings-2 .pt-orbit-2,
+  .rings-3 .pt-orbit-2 {
+    display: block;
+  }
+
+  .pt-electron {
+    position: absolute;
+    top: -1.5px;
+    left: 50%;
+    width: 3px;
+    height: 3px;
+    margin-left: -1.5px;
+    border-radius: 9999px;
+  }
+
+  .pt-e-gold {
+    background: #c9a227;
+    box-shadow: 0 0 6px rgba(201, 162, 39, 0.8);
+  }
+
+  .pt-e-teal {
+    background: var(--retro-accent);
+    box-shadow: 0 0 6px rgba(3, 122, 104, 0.85);
+  }
+
+  @keyframes pt-spin-1 {
+    to {
+      transform: scaleY(0.42) rotate(360deg);
+    }
+  }
+
+  @keyframes pt-spin-2 {
+    from {
+      transform: scaleX(0.36) rotate(9deg);
+    }
+    to {
+      transform: scaleX(0.36) rotate(369deg);
+    }
+  }
+
+  .pt-cell:hover .pt-orbit {
+    animation-duration: 1.2s;
+  }
+
+  .pt-cell:hover .pt-ring {
+    border-color: rgba(201, 162, 39, 0.45);
+  }
+
+  .pt-name {
+    font-size: 1.12rem;
+    margin-bottom: 0.45rem;
+    display: inline-block;
+    letter-spacing: var(--retro-tracking-wide);
+    transition: letter-spacing 450ms var(--retro-ease);
+  }
+
+  .pt-cell:hover .pt-name {
+    letter-spacing: 0.12em;
+  }
+
+  .pt-name a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .pt-ext {
+    color: var(--retro-accent);
+    font-size: 0.85em;
+    margin-left: 0.35rem;
+    transition: color var(--retro-dur-fast) ease;
+  }
+
+  .pt-name a:hover .pt-ext {
+    color: #c9a227;
+  }
+
+  .pt-desc {
+    font-size: 0.88rem;
+    line-height: 1.6;
+    color: var(--retro-text-muted);
+    margin-bottom: 0.9rem;
+  }
+
+  .pt-stack {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .pt-stack li {
+    font-size: 0.62rem;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--retro-accent);
+    border: 1px solid rgba(3, 122, 104, 0.35);
+    border-radius: 9999px;
+    padding: 0.24rem 0.62rem;
+    transition:
+      border-color var(--retro-dur-fast) ease,
+      color var(--retro-dur-fast) ease;
+  }
+
+  .pt-stack li:hover {
+    border-color: rgba(201, 162, 39, 0.55);
+    color: #c9a227;
+  }
+
+  /* ---- floating preview -------------------------------------------------- */
+
+  #pt-preview {
+    position: fixed;
+    z-index: 45;
+    width: 320px;
+    pointer-events: none;
+    opacity: 0;
+    transform: scale(0.96);
+    transition:
+      opacity 250ms var(--retro-ease),
+      transform 250ms var(--retro-ease);
+    border: 1px solid rgba(3, 122, 104, 0.35);
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow:
+      0 18px 50px rgba(0, 0, 0, 0.65),
+      var(--retro-glow-soft);
+  }
+
+  #pt-preview.show {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  /* ---- the flagship: copy on the left, the instrument on the right ------ */
+
+  .fp {
+    padding-top: 1.6rem;
+    border-top: 1px solid rgba(201, 162, 39, 0.28);
+  }
+
+  .fp-kicker {
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.26em;
+    text-transform: uppercase;
+    color: #c9a227;
+    margin-bottom: 0.9rem;
+  }
+
+  .fp-name {
+    font-size: clamp(1.9rem, 4vw, 2.7rem);
+    line-height: 1.05;
+    margin-bottom: 0.6rem;
+  }
+
+  .fp-tagline {
+    font-family: var(--retro-font-display);
+    font-size: 1.02rem;
+    letter-spacing: 0.06em;
+    color: var(--retro-accent);
+    margin-bottom: 1.3rem;
+  }
+
+  .fp-pitch p {
+    font-size: 0.92rem;
+    line-height: 1.7;
+    color: var(--retro-text-muted);
+    margin-bottom: 0.9rem;
+    max-width: 34rem;
+  }
+
+  .fp-stack {
+    margin: 1.2rem 0 1.4rem;
+  }
+
+  .fp-links {
+    display: flex;
+    gap: 1.6rem;
+    margin-bottom: 0.9rem;
+  }
+
+  .fp-links a {
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--retro-text);
+    text-decoration: none;
+    padding-bottom: 0.25rem;
+    border-bottom: 1px solid rgba(3, 122, 104, 0.55);
+    transition:
+      color var(--retro-dur-fast) ease,
+      border-color var(--retro-dur-fast) ease;
+  }
+
+  .fp-links a:hover,
+  .fp-links a:focus-visible {
+    color: #c9a227;
+    border-color: #c9a227;
+  }
+
+  .fp-meta {
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.16em;
+    color: var(--retro-gray);
+  }
+
+  /* the instrument: a hairline-framed readout, not a card */
+  .sp {
+    margin: 0;
+    align-self: start;
+    border: 1px solid rgba(3, 122, 104, 0.3);
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.6);
+    overflow: hidden;
+  }
+
+  .sp-bar {
+    display: flex;
+    gap: 0.6rem;
+    padding: 0.7rem 1rem;
+    border-bottom: 1px solid rgba(3, 122, 104, 0.2);
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 0.66rem;
+    line-height: 1.6;
+    color: rgba(255, 255, 255, 0.85);
+  }
+
+  .sp-prompt {
+    color: #c9a227;
+  }
+
+  .sp-cmd {
+    overflow-wrap: anywhere;
+  }
+
+  .sp-cmd.typing::after {
+    content: '▍';
+    color: var(--retro-accent);
+    animation: retro-pulse 0.9s steps(1) infinite;
+  }
+
+  .sp-out {
+    padding: 0.9rem 1rem 0.4rem;
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 0.64rem;
+    line-height: 1.7;
+    color: rgba(255, 255, 255, 0.72);
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  /* pre per line, not on the container: the template's own whitespace
+     between lines must not render */
+  .sp-line {
+    display: block;
+    white-space: pre;
+    transition:
+      opacity 180ms ease,
+      transform 180ms ease;
+  }
+
+  .sp-fail {
+    color: #e2643a;
+  }
+
+  .sp-pass {
+    color: var(--retro-accent);
+  }
+
+  .sp-na {
+    color: var(--retro-gray);
+  }
+
+  .sp-result {
+    display: flex;
+    align-items: center;
+    gap: 1.2rem;
+    padding: 0.6rem 1rem 1rem;
+    transition: opacity 400ms ease;
+  }
+
+  .sp-dial {
+    flex: 0 0 auto;
+    width: 108px;
+    height: 108px;
+  }
+
+  .sp-tick {
+    stroke: rgba(3, 122, 104, 0.5);
+    stroke-width: 1;
+  }
+
+  .sp-tick-major {
+    stroke: rgba(255, 255, 255, 0.38);
+  }
+
+  /* --p: how far the needle has travelled toward the score (0 → 1).
+     No JS (or reduced motion) shows the landed reading; armed waits at 0. */
+  .sp {
+    --p: 1;
+  }
+
+  .sp.armed {
+    --p: 0;
+  }
+
+  .sp.armed.done {
+    --p: 1;
+  }
+
+  .sp-arc {
+    fill: none;
+    stroke: #c9a227;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-dasharray: calc(var(--arc) * 1px) 999px;
+    stroke-dashoffset: calc(var(--arc) * (1 - var(--p) * var(--score) / 100) * 1px);
+    transform: rotate(135deg);
+    transform-origin: 64px 64px;
+    filter: drop-shadow(0 0 3px rgba(201, 162, 39, 0.5));
+    transition: stroke-dashoffset 1600ms var(--retro-ease);
+  }
+
+  .sp-hand {
+    stroke: #c9a227;
+    fill: #c9a227;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    transform-origin: 64px 64px;
+    transform: rotate(calc(-135deg + var(--p) * var(--score) * 2.7deg));
+    transition: transform 1600ms var(--retro-ease);
+  }
+
+  .sp-value {
+    font-family: var(--retro-font-display);
+    font-size: 20px;
+    letter-spacing: 0.08em;
+    fill: var(--retro-text);
+  }
+
+  .sp-of {
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 7px;
+    letter-spacing: 0.2em;
+    fill: var(--retro-gray);
+  }
+
+  .sp-verdict {
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 0.64rem;
+    line-height: 1.6;
+    color: #e2643a;
+    margin-bottom: 0.45rem;
+  }
+
+  .sp-source {
+    font-size: 0.6rem;
+    letter-spacing: 0.12em;
+    color: var(--retro-gray);
+    margin-bottom: 0.6rem;
+  }
+
+  .sp-replay {
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--retro-accent);
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    transition: color var(--retro-dur-fast) ease;
+  }
+
+  .sp-replay:hover,
+  .sp-replay:focus-visible {
+    color: #c9a227;
+  }
+
+  /* armed: the readout waits off-screen, then plays line by line */
+  .sp.armed .sp-line {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+
+  .sp.armed .sp-line.on {
+    opacity: 1;
+    transform: none;
+  }
+
+  .sp.armed .sp-result {
+    opacity: 0.25;
+  }
+
+  .sp.armed.done .sp-result {
+    opacity: 1;
+  }
+
+  /* phones: the long phase lines wrap; the verdict table (~46 cols) fits */
+  @media (max-width: 640px) {
+    .sp-out {
+      font-size: 0.56rem;
+      padding-inline: 0.8rem;
+    }
+    .sp-line {
+      white-space: pre-wrap;
+      /* a wrapped phase line hangs under its label, not under "Phase" */
+      padding-left: 4ch;
+      text-indent: -4ch;
+    }
+    .sp-result {
+      gap: 0.9rem;
+    }
+    .sp-dial {
+      width: 92px;
+      height: 92px;
+    }
+  }
+
+  #pt-preview img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+</style>
+
+<script>
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---- the flagship's specimen: replay a real scan, then land the dial ----
+  // Server-rendered in its final state; JS arms it (hidden, needle at 0)
+  // and plays it once when it scrolls into view. Reduced motion: as-is.
+  const sp = document.querySelector<HTMLElement>('.sp');
+  if (sp && !reducedMotion) {
+    const cmd = sp.querySelector<HTMLElement>('.sp-cmd');
+    const lines = Array.from(sp.querySelectorAll<HTMLElement>('.sp-line'));
+    const replay = sp.querySelector<HTMLButtonElement>('.sp-replay');
+    const fullCmd = cmd?.dataset.text ?? '';
+    let timers: number[] = [];
+    let played = false;
+
+    const later = (ms: number, fn: () => void): void => {
+      timers.push(window.setTimeout(fn, ms));
+    };
+
+    function arm(): void {
+      timers.forEach((t) => window.clearTimeout(t));
+      timers = [];
+      sp!.classList.add('armed');
+      sp!.classList.remove('done');
+      lines.forEach((l) => l.classList.remove('on'));
+      if (cmd) cmd.textContent = '';
+    }
+
+    function play(): void {
+      arm();
+      let t = 120;
+      // the command types itself, a little faster than a person would
+      if (cmd) {
+        cmd.classList.add('typing');
+        for (let i = 1; i <= fullCmd.length; i++) {
+          later(t, () => (cmd.textContent = fullCmd.slice(0, i)));
+          t += 16;
+        }
+        later(t, () => cmd.classList.remove('typing'));
+      }
+      t += 260;
+      // then the report prints, a phase header holding a beat longer
+      for (const line of lines) {
+        const isHeader = /^Phase/.test(line.textContent ?? '');
+        t += isHeader ? 260 : 95;
+        later(t, () => line.classList.add('on'));
+      }
+      later(t + 240, () => sp!.classList.add('done'));
+    }
+
+    arm();
+    new IntersectionObserver(
+      (entries, io) => {
+        if (entries.some((e) => e.isIntersecting) && !played) {
+          played = true;
+          play();
+          io.disconnect();
+        }
+      },
+      { threshold: 0.35 }
+    ).observe(sp);
+    replay?.addEventListener('click', play);
+  }
+
+  const rows = document.querySelectorAll('.pt-cell');
+
+  if (reducedMotion) {
+    rows.forEach((row) => row.classList.add('in-view'));
+  } else {
+    const observer = new IntersectionObserver(
+      (observed) => {
+        for (const o of observed) {
+          if (o.isIntersecting) {
+            o.target.classList.add('in-view');
+            observer.unobserve(o.target);
+          }
+        }
+      },
+      { threshold: 0.2, rootMargin: '0px 0px -6% 0px' }
+    );
+    rows.forEach((row) => observer.observe(row));
+  }
+
+  // floating hover preview — pointer devices only
+  const preview = document.getElementById('pt-preview');
+  const previewImg = preview?.querySelector('img');
+  if (preview && previewImg && matchMedia('(hover: hover)').matches && !reducedMotion) {
+    let targetX = 0;
+    let targetY = 0;
+    let x = 0;
+    let y = 0;
+    let raf = 0;
+
+    const glide = (): void => {
+      x += (targetX - x) * 0.18;
+      y += (targetY - y) * 0.18;
+      preview.style.left = `${x.toFixed(1)}px`;
+      preview.style.top = `${y.toFixed(1)}px`;
+      raf = Math.abs(targetX - x) + Math.abs(targetY - y) > 0.4 ? requestAnimationFrame(glide) : 0;
+    };
+
+    document.querySelectorAll<HTMLElement>('.pt-cell').forEach((cell) => {
+      cell.addEventListener('pointerenter', (e) => {
+        previewImg.src = cell.dataset.image ?? '';
+        targetX = x = e.clientX + 26;
+        targetY = y = e.clientY - 110;
+        preview.classList.add('show');
+        if (!raf) raf = requestAnimationFrame(glide);
+      });
+      cell.addEventListener('pointermove', (e) => {
+        targetX = Math.min(e.clientX + 26, window.innerWidth - 340);
+        targetY = Math.max(16, e.clientY - 110);
+        if (!raf) raf = requestAnimationFrame(glide);
+      });
+      cell.addEventListener('pointerleave', () => {
+        preview.classList.remove('show');
+      });
+    });
+
+    // scrolling moves the page under a stationary cursor — hide the
+    // preview rather than letting it hang over the wrong row
+    window.addEventListener(
+      'scroll',
+      () => {
+        preview.classList.remove('show');
+      },
+      { passive: true }
+    );
+  }
+</script>

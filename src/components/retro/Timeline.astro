@@ -20,21 +20,24 @@ export interface TimelineItem {
 
 interface Props {
   items: TimelineItem[];
+  /** unique per page — several timelines share one document */
+  id: string;
 }
-const { items } = Astro.props;
+const { items, id } = Astro.props;
+const gradientId = `tl-spine-fade-${id}`;
 ---
 
 <div class="tl-wrap">
   <svg class="tl-spine" aria-hidden="true" preserveAspectRatio="none">
     <defs>
-      <linearGradient id="tl-spine-fade" x1="0" y1="0" x2="0" y2="1">
+      <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="rgba(3,122,104,0)"></stop>
         <stop offset="0.06" stop-color="rgba(3,122,104,0.5)"></stop>
         <stop offset="0.94" stop-color="rgba(3,122,104,0.5)"></stop>
         <stop offset="1" stop-color="rgba(3,122,104,0)"></stop>
       </linearGradient>
     </defs>
-    <path fill="none" stroke="url(#tl-spine-fade)" stroke-width="1"></path>
+    <path fill="none" stroke={`url(#${gradientId})`} stroke-width="1"></path>
   </svg>
 
   <ol class="timeline">
@@ -320,10 +323,11 @@ const { items } = Astro.props;
   }
 
   // ---- curved spine: pin nodes and periods onto the sine ------------------
-  const wrap = document.querySelector<HTMLElement>('.tl-wrap');
-  const spinePath = document.querySelector<SVGPathElement>('.tl-spine path');
-
-  if (wrap && spinePath) {
+  // One page can hold several timelines (experience, education): each wrap
+  // lays itself out, and re-lays only when its own box changes size.
+  document.querySelectorAll<HTMLElement>('.tl-wrap').forEach((wrap) => {
+    const spinePath = wrap.querySelector<SVGPathElement>('.tl-spine path');
+    if (!spinePath) return;
     const mobile = () => window.innerWidth <= 768;
     let W = 0;
     let H = 0;
@@ -350,8 +354,8 @@ const { items } = Astro.props;
 
       // pin each node onto the curve at its own height, and align the
       // floating period to its node — vertically centered, fixed gap
-      const wrapRect = wrap!.getBoundingClientRect();
-      document.querySelectorAll<HTMLElement>('.tl-entry').forEach((li) => {
+      const wrapRect = wrap.getBoundingClientRect();
+      wrap.querySelectorAll<HTMLElement>('.tl-entry').forEach((li) => {
         const node = li.querySelector<HTMLElement>('.tl-node');
         if (!node) return;
         const liRect = li.getBoundingClientRect();
@@ -374,9 +378,27 @@ const { items } = Astro.props;
       });
     }
 
+    // coalesce bursts (window resize, fonts, reveal transitions) into one
+    // layout per frame — layout() forces reflow, so never run it in a loop
+    let pending = 0;
+    let lastW = -1;
+    let lastH = -1;
+    const schedule = (): void => {
+      if (pending) return;
+      pending = requestAnimationFrame(() => {
+        pending = 0;
+        layout();
+      });
+    };
+
     layout();
-    window.addEventListener('resize', layout);
+    new ResizeObserver(() => {
+      if (wrap.clientWidth === lastW && wrap.clientHeight === lastH) return;
+      lastW = wrap.clientWidth;
+      lastH = wrap.clientHeight;
+      schedule();
+    }).observe(wrap);
     // re-run once everything has settled (fonts, late layout)
-    window.addEventListener('load', layout);
-  }
+    window.addEventListener('load', schedule);
+  });
 </script>
