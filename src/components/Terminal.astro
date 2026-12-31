@@ -3,6 +3,10 @@
 const user = import.meta.env.PUBLIC_TERMINAL_USER ?? 'guest';
 const host = import.meta.env.PUBLIC_TERMINAL_HOST ?? 'orbit';
 const title = import.meta.env.PUBLIC_SITE_TITLE ?? `${user}@${host}: ~`;
+
+// starter questions: topics the knowledge base answers well, plus one that
+// shows the router's warp to /retro
+const starters = ['what does he do at Meta?', 'tell me about his MCP server', 'what is RateMyAgent?', 'show me his projects'];
 ---
 
 <div id="term-page" class="relative flex h-dvh items-center justify-center overflow-hidden bg-page p-0 font-mono sm:h-auto sm:min-h-screen sm:p-6">
@@ -51,6 +55,21 @@ const title = import.meta.env.PUBLIC_SITE_TITLE ?? `${user}@${host}: ~`;
         </p>
         <p class="mt-3"><span class="text-accent-gold">WadoodLLM &#x2726;</span></p>
         <p>Trained on a single subject. Fluent in all of it. Ask anything.</p>
+        <!-- starters: first-timers get a way in; a click types the question
+             into the prompt and sends it -->
+        <p id="starters" class="mt-2 text-term-muted">
+          <span class="select-none">try:</span>
+          {
+            starters.map((q, i) => (
+              <>
+                {i > 0 && <span class="select-none" aria-hidden="true"> · </span>}
+                <button type="button" class="starter" data-starter={q}>
+                  {q}
+                </button>
+              </>
+            ))
+          }
+        </p>
       </div>
 
       <div id="command-history"></div>
@@ -111,6 +130,41 @@ const title = import.meta.env.PUBLIC_SITE_TITLE ?? `${user}@${host}: ~`;
 </div>
 
 <style>
+  /* starters: quiet blue terminal links; the underline draws in on hover */
+  .starter {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: var(--color-term-blue);
+    cursor: pointer;
+    background-image: linear-gradient(currentColor, currentColor);
+    background-size: 0% 1px;
+    background-position: 0 100%;
+    background-repeat: no-repeat;
+    transition:
+      background-size 350ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 200ms ease;
+  }
+
+  .starter:hover,
+  .starter:focus-visible {
+    background-size: 100% 1px;
+    color: var(--color-accent-gold);
+    outline: none;
+  }
+
+  .starter:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .starter {
+      transition: none;
+    }
+  }
+
   /* Same geometry as .pt-glyph on /retro#projects (rings-2 variant),
      scaled from 44px down to 18px; retro teal kept so it reads as the
      same atom, gold electron matches the page accent. */

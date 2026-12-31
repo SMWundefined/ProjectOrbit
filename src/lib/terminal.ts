@@ -67,8 +67,9 @@ export function initTerminal(): void {
 
   // --- Ghost hints: quiet grey suggestions at an idle prompt --------------
   // First visit whispers a question ~900ms in; after that an idle pause
-  // (~7.5s) sometimes surfaces the next one — suggestions, not nagging.
-  // Any keystroke dismisses instantly.
+  // (~7.5s) sometimes surfaces the next one. Once showing, a hint rotates
+  // to the next every ~6.5s while the prompt stays idle — a slow crossfade,
+  // never a flicker. Any keystroke dismisses instantly.
 
   const CHAT_HINTS = [
     'ask: what is Wadood reading right now?',
@@ -81,15 +82,34 @@ export function initTerminal(): void {
   let chatHintIndex = Math.floor(Math.random() * CHAT_HINTS.length);
   let hintTimer = 0;
 
+  const ROTATE_MS = 6500;
+  const FADE_OUT_MS = 450;
+  let rotateTimer = 0;
+
   function showHint(text: string): void {
     if (!ghostHint) return;
+    ghostHint.classList.remove('on', 'leaving');
+    void ghostHint.offsetWidth; // replay the fade-in
     ghostHint.textContent = `  ${text}`;
     ghostHint.classList.add('on');
     scrollToBottom();
+    window.clearTimeout(rotateTimer);
+    rotateTimer = window.setTimeout(rotateHint, ROTATE_MS);
+  }
+
+  function rotateHint(): void {
+    if (!ghostHint?.classList.contains('on') || busy || commandInput!.value) return;
+    ghostHint.classList.add('leaving');
+    rotateTimer = window.setTimeout(() => {
+      if (!ghostHint.classList.contains('leaving')) return; // dismissed meanwhile
+      chatHintIndex = (chatHintIndex + 1) % CHAT_HINTS.length;
+      showHint(CHAT_HINTS[chatHintIndex]);
+    }, FADE_OUT_MS);
   }
 
   function hideHint(): void {
-    ghostHint?.classList.remove('on');
+    window.clearTimeout(rotateTimer);
+    ghostHint?.classList.remove('on', 'leaving');
   }
 
   function scheduleHint(delayMs = 7500, always = false): void {
@@ -268,6 +288,45 @@ export function initTerminal(): void {
     }
     void askAI(trimmed);
   }
+
+  // --- Starters: a click types the question into the prompt, then sends it
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let typing = false;
+  function typeAndSubmit(question: string): void {
+    if (busy || typing) return;
+    hideHint();
+    window.clearTimeout(hintTimer);
+    if (reducedMotion) {
+      submit(question);
+      return;
+    }
+    typing = true;
+    commandInput!.value = '';
+    let i = 0;
+    const step = (): void => {
+      i += 1;
+      commandInput!.value = question.slice(0, i);
+      syncTypedText();
+      if (i < question.length) {
+        window.setTimeout(step, 22 + Math.random() * 26);
+      } else {
+        window.setTimeout(() => {
+          typing = false;
+          submit(question);
+        }, 260);
+      }
+    };
+    step();
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-starter]').forEach((b) => {
+    b.addEventListener('click', (e) => {
+      e.stopPropagation(); // the window's click-to-focus would steal it
+      typeAndSubmit(b.dataset.starter ?? '');
+      // keep the prompt live on desktop; on phones focusing would raise the
+      // keyboard over the answer
+      if (!window.matchMedia('(hover: none)').matches) focusInput();
+    });
+  });
 
   function recall(direction: -1 | 1): void {
     if (direction === -1) {

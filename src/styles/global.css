@@ -44,6 +44,17 @@
   display: inline;
   animation: ghost-fade-in 0.7s ease both;
 }
+#ghost-hint.on.leaving {
+  animation: ghost-fade-out 0.45s ease both;
+}
+@keyframes ghost-fade-out {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 0;
+  }
+}
 @keyframes ghost-fade-in {
   from {
     opacity: 0;
@@ -53,7 +64,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #ghost-hint.on {
+  #ghost-hint.on,
+  #ghost-hint.on.leaving {
     animation: none;
     opacity: 0.45;
   }
