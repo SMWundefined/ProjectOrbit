@@ -50,7 +50,7 @@ product; this file is the working manual. No personal data belongs here.
   "from marker A to marker B". A range cut once deleted the RateMyAgent panel's styles.
   Afterwards, screenshot the whole section.
 - Retrieval: MiniLM reads only about 256 tokens per chunk. Keep knowledge sections short
-  and keyword-led ("Wadood's hackathon project …") so they can be found.
+  and keyword-led ("the owner's hackathon project …") so they can be found.
 - Groq may be unreachable from some dev networks (403). Test the router and generation
   on the server.
 
