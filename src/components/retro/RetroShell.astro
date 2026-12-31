@@ -3,7 +3,7 @@
 // neural field, the black-hole nav, the section rail and the LIFE STAR —
 // a star riding a faint world line down the left margin. Its stellar
 // lifecycle spans the whole page: a young star at About, supernova as
-// Contact arrives, scrubbing smoothly (and reversibly) with scroll.
+// the footer arrives, scrubbing smoothly (and reversibly) with scroll.
 //
 // Sections are plain <section id> anchors in src/pages/retro/index.astro;
 // the old per-page URLs redirect here (astro.config.mjs).
@@ -359,15 +359,6 @@ const canonical = `${site}/retro`;
     transition: color 400ms ease;
   }
 
-  /* the red era's name for the remnant: gold-parchment on a mars glow */
-  .life-label.label-rr {
-    color: #f0e2c0;
-    border-color: rgba(193, 68, 14, 0.55);
-    letter-spacing: 0.3em;
-    text-shadow: 0 0 10px rgba(193, 68, 14, 0.9);
-    box-shadow: 0 0 16px rgba(193, 68, 14, 0.3);
-  }
-
   /* supernova: two shock rings, the outer one enormous */
   .life-star.nova::after {
     content: '';
@@ -537,7 +528,8 @@ const canonical = `${site}/retro`;
   // ================= the life star =================
   // One life across the whole page. Each section owns a slice of it: the
   // star reaches that section's stage as the section's end scrolls into
-  // view, and goes supernova as Contact arrives. Between those anchors the
+  // view; through the last section the core collapses, and it goes
+  // supernova as the footer ([data-life-end]) arrives. Between anchors the
   // stage is interpolated, so scroll literally is stellar time. The loop
   // only runs while the star is gliding toward its target; the shimmer is
   // pure CSS.
@@ -594,6 +586,7 @@ const canonical = `${site}/retro`;
     ];
 
     const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+    const NOVA_AT = 0.97;
 
     // scroll offset -> lifecycle anchors, re-measured on resize/load
     let anchors: { s: number; p: number }[] = [];
@@ -605,12 +598,21 @@ const canonical = `${site}/retro`;
       anchors = [];
       let prev = 0;
       sections.forEach((_, i) => {
-        // a section is "lived" once its end meets the viewport's bottom;
-        // the last one (Contact) goes nova as it reaches mid-screen
-        const raw = i < n - 1 ? top(sections[i + 1]) - vh : top(sections[i]) - vh * 0.5;
-        const s = Math.min(Math.max(raw, prev), maxScroll);
-        anchors.push({ s, p: (i + 1) / n });
-        prev = s;
+        if (i < n - 1) {
+          // a section is "lived" once its end meets the viewport's bottom
+          const s = Math.min(Math.max(top(sections[i + 1]) - vh, prev), maxScroll);
+          anchors.push({ s, p: (i + 1) / n });
+          prev = s;
+          return;
+        }
+        // the last section: the collapse runs down it, the star goes nova as
+        // the footer comes into view, and settles into its remnant at the end
+        const end = document.querySelector<HTMLElement>('[data-life-end]');
+        const novaRaw = end ? top(end) - vh * 0.92 : top(sections[i]) - vh * 0.5;
+        const novaS = Math.min(Math.max(novaRaw, prev), Math.max(prev, maxScroll - 1));
+        anchors.push({ s: novaS, p: NOVA_AT + 0.002 });
+        anchors.push({ s: Math.max(maxScroll, novaS), p: 1 });
+        prev = maxScroll;
       });
     }
 
@@ -626,8 +628,10 @@ const canonical = `${site}/retro`;
     }
 
     // a section can rename the star while one of its acts holds the stage
-    // (contact's forum turns the remnant into RED RISING)
     let labelOverride = '';
+    // after the blast the remnant names itself: SUPERNOVA, NEUTRON STAR, PULSAR
+    let remnant = '';
+    let remnantTimers: number[] = [];
 
     function styleStar(p: number): void {
       let lo = PHASES[0];
@@ -651,25 +655,15 @@ const canonical = `${site}/retro`;
       const s = star!.style;
       s.width = `${size.toFixed(1)}px`;
       s.height = `${size.toFixed(1)}px`;
-      if (labelOverride) {
-        // the red era: the remnant burns mars-red under its new name
-        s.background = 'rgba(226, 92, 36, 1)';
-        s.filter = '';
-        s.setProperty('--rgb', '193 68 14');
-        s.setProperty('--ga', '0.85');
-        s.setProperty('--glow', '26');
-      } else {
-        s.background = `rgba(${r},${g},${b},${a.toFixed(2)})`;
-        s.filter = blur > 0.3 ? `blur(${blur.toFixed(1)}px)` : '';
-        s.setProperty('--rgb', `${r} ${g} ${b}`);
-        s.setProperty('--ga', (a * 0.8).toFixed(2));
-        s.setProperty('--glow', glow.toFixed(1));
-      }
-      label!.textContent = labelOverride || (t > 0.5 ? hi.label : lo.label);
-      label!.style.color = labelOverride ? '' : p >= 0.96 ? '#c9a227' : '';
+      s.background = `rgba(${r},${g},${b},${a.toFixed(2)})`;
+      s.filter = blur > 0.3 ? `blur(${blur.toFixed(1)}px)` : '';
+      s.setProperty('--rgb', `${r} ${g} ${b}`);
+      s.setProperty('--ga', (a * 0.8).toFixed(2));
+      s.setProperty('--glow', glow.toFixed(1));
+      label!.textContent = labelOverride || remnant || (t > 0.5 ? hi.label : lo.label);
+      label!.style.color = labelOverride || p >= 0.96 ? '#c9a227' : '';
     }
 
-    const NOVA_AT = 0.97;
     const flash = document.querySelector<HTMLElement>('.life-flash');
 
     measure();
@@ -677,7 +671,11 @@ const canonical = `${site}/retro`;
     // hash jump) starts where the reader already is, without a replayed boom
     let current = window.scrollY < 10 ? 0 : targetP();
     let exploded = current >= NOVA_AT;
-    if (exploded) star.classList.add('pulsar');
+    if (exploded) {
+      // arriving already past the blast: the remnant is a pulsar by now
+      star.classList.add('pulsar');
+      remnant = 'PULSAR';
+    }
     let raf = 0;
 
     function render(): void {
@@ -696,7 +694,7 @@ const canonical = `${site}/retro`;
 
       if (current >= NOVA_AT && !exploded) {
         exploded = true;
-        star!.classList.add('nova', 'pulsar');
+        star!.classList.add('nova');
         window.setTimeout(() => star!.classList.remove('nova'), 1400);
         if (flash) {
           flash.style.setProperty('--fx', `${x + 64}px`);
@@ -707,12 +705,25 @@ const canonical = `${site}/retro`;
         }
         // the blast has weight: a radial impulse through the neural field
         window.dispatchEvent(new CustomEvent('orbit:supernova', { detail: { x: x + 64, y } }));
-        label!.textContent = 'SUPERNOVA';
-        window.setTimeout(() => {
-          if (exploded && !labelOverride) label!.textContent = 'NEUTRON STAR';
-        }, 1200);
+        // the remnant names itself in turn; it begins to beam last
+        remnant = 'SUPERNOVA';
+        remnantTimers = [
+          window.setTimeout(() => {
+            remnant = 'NEUTRON STAR';
+            styleStar(current);
+          }, 1300),
+          window.setTimeout(() => {
+            remnant = 'PULSAR';
+            star!.classList.add('pulsar');
+            styleStar(current);
+          }, 3000),
+        ];
+        styleStar(current);
       } else if (current < NOVA_AT && exploded) {
         exploded = false;
+        remnant = '';
+        remnantTimers.forEach((id) => window.clearTimeout(id));
+        remnantTimers = [];
         star!.classList.remove('nova', 'pulsar');
       }
     }
@@ -733,7 +744,6 @@ const canonical = `${site}/retro`;
 
     window.addEventListener('orbit:star-label', (e: Event) => {
       labelOverride = (e as CustomEvent).detail?.label ?? '';
-      label.classList.toggle('label-rr', labelOverride !== '');
       render();
     });
 
