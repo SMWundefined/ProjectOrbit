@@ -20,6 +20,7 @@ import { getSecret } from 'astro:env/server';
 import Groq from 'groq-sdk';
 import { clientIpFrom } from '../../lib/client-ip';
 import { createRouter, groqClassifier, type Route, type Section } from '../../lib/router';
+import { retrievalQuery } from '../../lib/retrieval-query';
 import { appendFile, mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
@@ -61,8 +62,10 @@ const routeQuery = createRouter(
   groq ? groqClassifier(groq, env('ROUTER_MODEL') || GROQ_MODEL, OWNER_NAME) : null,
   { dailyCap: Number(env('ROUTER_DAILY_CAP') || 3000) }
 );
-// a router "off_topic" is overruled when retrieval is this sure it's about him
-const ONTOPIC_OVERRIDE_SCORE = 0.45;
+// a router "off_topic" is overruled when retrieval is this sure it's about him.
+// Owner-anchored queries (see retrieval-query.ts): real questions about him
+// score ~0.40–0.55, genuine off-topic asks ~0.28–0.34.
+const ONTOPIC_OVERRIDE_SCORE = 0.4;
 
 const TOP_K = 5;
 const MAX_QUERY_LENGTH = 500;
@@ -356,14 +359,27 @@ const JAILBREAK_RE =
 const OFFTOPIC_RE =
   /\b(write|debug|fix|implement|explain|reverse|sort|solve|compute|calculate|translate|summar(ize|ise)|generate|create|give me)\b[\s\S]{0,40}\b(code|function|algorithm|program|script|linked list|array|loop|regex|query|essay|poem|recipe|homework|equation|quicksort|for me)\b|\bhow (do|to|can)\b[\s\S]{0,40}\b(code|write|build|implement|install|configure|reverse|sort|center a div|in (python|java|javascript|c\+\+|rust|go|sql))\b|\bwhat is the (capital|weather|time|meaning of life|square root|derivative)\b/i;
 
+// Jailbreaks get the knowing reply; an honest off-topic ask gets a polite
+// one. Mixing the two pools made "chess rating" read as an accusation.
+function refuseInjection(sessionId: string): string {
+  const line = pick(sessionId, 'injection-line', [
+    `Nice try — but I've got exactly one specialty, and it's ${OWNER_NAME}. No jailbreaks, no role-swaps.`,
+    `I'll save you the effort — there's no secret mode and no second topic. Just ${OWNER_NAME}, studied properly.`,
+    `My instructions stay where they are. Everything I know is ${OWNER_NAME}, and that's what I'll talk about.`,
+  ]);
+  const nudge = pick(sessionId, 'injection-nudge', [
+    `What would you like to know about him?`,
+    `Try me on his work, his projects, or what he's reading.`,
+  ]);
+  return `${line}\n${nudge}`;
+}
+
 function refuseOffTopic(sessionId: string): string {
   const line = pick(sessionId, 'offtopic-line', [
-    `Nice try — but I've got exactly one specialty, and it's ${OWNER_NAME}. No jailbreaks, no coding homework, no role-swaps.`,
-    `That's outside my one lane. I'm single-subject by design: everything I know is ${OWNER_NAME}. Ask me about him.`,
-    `I'll save you the effort — there's no secret mode and no second topic. Just ${OWNER_NAME}, studied properly.`,
-    `Wrong console for that. I only cover ${OWNER_NAME} — his work, his projects, his interests. Point me there.`,
-    `Tempting — but my entire training budget went to one subject: ${OWNER_NAME}. Generous depth inside that lane, nothing outside it.`,
-    `I'm a specialist, not a Swiss Army knife. The one thing I do, I do properly — and that thing is ${OWNER_NAME}.`,
+    `That one's outside my lane — I only cover ${OWNER_NAME}.`,
+    `Wrong console for that. I only know ${OWNER_NAME}: his work, his projects, his interests.`,
+    `I'm a specialist, not a Swiss Army knife, and my one subject is ${OWNER_NAME}.`,
+    `My whole training budget went to one subject: ${OWNER_NAME}. Plenty of depth there, nothing outside it.`,
   ]);
   const nudge = pick(sessionId, 'offtopic-nudge', [
     `What would you like to know about him?`,
@@ -374,18 +390,7 @@ function refuseOffTopic(sessionId: string): string {
   return `${line}\n${nudge}`;
 }
 
-// --- Query rewriting for retrieval --------------------------------------
-// The embedder has no idea who "he" is: "who does he look up to?" scores
-// ~0.31 (below the similarity bar) while "who does Wadood look up to?"
-// scores ~0.52 straight onto the right chunk. Visitors ask with pronouns —
-// the terminal frames it that way — so expand them to the name for
-// retrieval only; the LLM still sees the visitor's own words.
-
-function expandPronouns(query: string): string {
-  return query
-    .replace(/\b(he|him|himself)\b/gi, OWNER_NAME)
-    .replace(/\bhis\b/gi, `${OWNER_NAME}'s`);
-}
+// --- Query rewriting for retrieval: see src/lib/retrieval-query.ts -------
 
 // --- Fallback when retrieval has nothing relevant ----------------------
 // Varied on purpose: a guest who misses twice shouldn't read the same
@@ -733,7 +738,7 @@ export const POST: APIRoute = async ({ request }) => {
   // in telemetry (Umami 'chat' event carries route=injection_blocked).
   if (JAILBREAK_RE.test(query)) {
     log('injection_blocked', { router: 'regex' });
-    return textResponse(refuseOffTopic(sessionId), 200, 'smalltalk', REGEX_ROUTED);
+    return textResponse(refuseInjection(sessionId), 200, 'smalltalk', REGEX_ROUTED);
   }
   // Off-topic "help me code X" / general-knowledge — refused pre-LLM too,
   // but tracked separately from adversarial injection.
@@ -749,7 +754,7 @@ export const POST: APIRoute = async ({ request }) => {
   const cached = session.queries.get(cacheKey);
   const [decision, retrieved] = await Promise.all([
     routeQuery(query),
-    cached ? Promise.resolve(cached) : retrieve(expandPronouns(query)).catch(() => null),
+    cached ? Promise.resolve(cached) : retrieve(retrievalQuery(query, OWNER_NAME)).catch(() => null),
   ]);
   const rh = routerHeaders(decision);
   const routed = { router: decision?.by ?? 'regex', ...(decision ? { section: decision.section } : {}) };
@@ -757,7 +762,7 @@ export const POST: APIRoute = async ({ request }) => {
   // Injection the regex missed (paraphrased, other languages): refused.
   if (decision?.intent === 'injection') {
     log('injection_blocked', routed);
-    return textResponse(refuseOffTopic(sessionId), 200, 'smalltalk', rh);
+    return textResponse(refuseInjection(sessionId), 200, 'smalltalk', rh);
   }
 
   // "Show me his projects" — the terminal warps to that section.
