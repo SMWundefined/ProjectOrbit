@@ -228,7 +228,8 @@ export const content: RetroContent = {
       notes: [
         'Turned the postmortem into mechanisms: connection caps, a read replica for heavy reads, a mandatory validation gate on jobs above 50k rows — closing the failure class, not the instance',
         'Built a hung-query cleaner (Kubernetes CronJobs), request-path rate limits on API calls and database connections, and stale-connection cleanup jobs',
-        'Operated 20+ Kubernetes clusters and namespaces, 40+ nodes and 100+ containers across NORAM and APAC with Terraform, Helm, Chef and Docker',
+        'Operated 20+ Kubernetes clusters and namespaces, 40+ nodes and 100+ containers across NORAM and APAC, on AWS and on-prem, with Terraform, Helm, Chef and Docker',
+        'Ran cluster and node upgrades and resized node specs through Terraform; set resource limits, quotas and autoscaling; placed Cassandra and relational database workloads across regions with taints, labels and node affinity',
         'Direct interface to 2–4 central infrastructure and IAM teams; on-call one week in eight',
         'Authored 50+ design documents, runbooks and standards; mentored 3 engineers through onboarding; interviewed 2 candidates, 1 hired',
       ],
@@ -397,7 +398,7 @@ export const content: RetroContent = {
     { category: 'Reliability', items: ['Incident command', 'Postmortems', 'SLO / SLI design', 'Error budgets', 'Fault injection', 'DR runbooks'] },
     { category: 'CI/CD & Agent Ops', items: ['GitHub Actions', 'CircleCI', 'ArgoCD', 'Approval gates & rollback', 'MCP auth · audit · rollout', 'Claude alert diagnosis'] },
     { category: 'Infrastructure & Cloud', items: ['Kubernetes', 'Docker', 'Terraform', 'Helm', 'Chef', 'Ansible', 'OpenShift', 'AWS', 'GCP'] },
-    { category: 'Languages & Data', items: ['Python', 'Bash', 'Ruby', 'SQL', 'JavaScript', 'Go (reading)', 'MariaDB', 'PostgreSQL', 'Redis', 'Kafka'] },
+    { category: 'Languages & Data', items: ['Python', 'Bash', 'Ruby', 'SQL', 'JavaScript', 'Go (reading)', 'MariaDB', 'PostgreSQL', 'Cassandra', 'Redis', 'Kafka'] },
     { category: 'Observability', items: ['Prometheus', 'Grafana', 'Splunk', 'Alerting design'] },
     { category: 'AI Infrastructure', items: ['MCP (stdio · HTTP · SSE)', 'RAG (ChromaDB)', 'Anthropic & OpenAI APIs'] },
   ],
