@@ -98,6 +98,7 @@ export interface Highlight {
   detail?: string;
 }
 
+
 export interface RetroContent {
   identity: {
     name: string;
@@ -119,20 +120,39 @@ export interface RetroContent {
     note: string;
     /** email is sourced from import.meta.env.PUBLIC_CONTACT_EMAIL, not stored here */
     socials: SocialLink[];
+    /** the section's frame: a pulsar map, after the Pioneer plaque */
+    transmissions: {
+      kicker: string;
+      /** the caption under the map before a line is lit */
+      hint: string;
+      /** the same, for touch screens */
+      hintTouch: string;
+      /** small group labels in the log */
+      directLabel: string;
+      elsewhereLabel: string;
+      /** right side of the © footer */
+      signoff: string;
+    };
+    /** the direct lines, first on the map; the template keeps each one's hover touch */
+    direct: { id: 'email' | 'resume' | 'github' | 'linkedin' | 'terminal'; label: string; sub: string }[];
     /** recent Threads posts — template data until the live feed is wired */
     threads: {
       url: string;
-      /** e.g. "@wadoodphotos" — shown on the Forum placard */
+      /** e.g. "@wadoodphotos" — shown on the channel's log line */
       handle: string;
       posts: ThreadPost[];
     };
-    /** the blog teaser line */
+    /** the last channel: the blog, the next event horizon */
     blog: {
       label: string;
+      /** small heading above it, e.g. "next event horizon" */
+      kicker: string;
+      /** the tag beside it, e.g. "coming soon" */
+      status: string;
       note: string;
     };
-    /** the Forum's smaller banners — each sworn to a house; url optional until live */
-    outposts: { label: string; sub: string; house: string; url?: string }[];
+    /** the other channels; url optional until live */
+    outposts: { label: string; sub: string; note: string; url?: string }[];
   };
 }
 
@@ -417,14 +437,30 @@ export const content: RetroContent = {
   ],
 
   contact: {
-    heading: "Let's Connect",
+    heading: 'Transmissions',
     // TODO: availability note NOT PROVIDED in answers.txt — generic placeholder
-    note: 'Best reached by email — I reply within a day or two.',
+    note: "Let's connect. Email is the direct line, and I reply within a day or two.",
     socials: [
       { label: 'GitHub', url: 'https://github.com/SMWundefined/', icon: 'github' },
       { label: 'LinkedIn', url: 'https://linkedin.com/in/smw147', icon: 'linkedin' },
       { label: 'Threads', url: 'https://www.threads.com/@wadoodphotos', icon: 'threads' },
       { label: 'Website', url: 'https://wadoodsultan.com', icon: 'website' },
+    ],
+    transmissions: {
+      kicker: '06 — the connection',
+      hint: 'A map to me, after the Pioneer plaque. Hover a line.',
+      hintTouch: 'A map to me, after the Pioneer plaque. Tap a line.',
+      directLabel: 'direct lines',
+      elsewhereLabel: 'elsewhere',
+      signoff: 'end of transmission',
+    },
+    // on the map each channel is one engraved line out from the centre
+    direct: [
+      { id: 'email', label: 'Email Me', sub: 'direct line' },
+      { id: 'resume', label: 'Resume', sub: 'the dossier' },
+      { id: 'github', label: 'GitHub', sub: 'the source' },
+      { id: 'linkedin', label: 'LinkedIn', sub: 'the record' },
+      { id: 'terminal', label: 'The Terminal', sub: 'wsl mode' },
     ],
     threads: {
       url: 'https://www.threads.com/@wadoodphotos',
@@ -440,16 +476,17 @@ export const content: RetroContent = {
       ],
     },
     blog: {
-      // confirmed in answers.txt Section 10: "Blogsphere (or something Red Rising coded)"
+      // confirmed in answers.txt Section 10; the next transmission
       label: 'Blogsphere',
-      // a Red Rising nod — the Society's motto
-      note: 'per aspera ad astra — coming soon',
+      kicker: 'next event horizon',
+      status: 'coming soon',
+      note: 'The first entry is being written: long-form notes on reliability, agents and the systems in between.',
     },
+    // from answers.txt Section 3 ("any other socials")
     outposts: [
-      // from answers.txt Section 3 ("any other socials"), each sworn to a house
-      { label: 'Chess.com', sub: 'bullet 1650', house: 'house mars — the war game', url: 'https://www.chess.com/member/wadoodsm' },
-      { label: 'arXiv', sub: 'wadood_sm', house: 'house minerva — the scholar' },
-      { label: 'IEEE', sub: 'Wadood Sultan Mohammed', house: 'house vulcan — the forge' },
+      { label: 'Chess.com', sub: 'bullet 1650', note: 'the board, at bullet pace', url: 'https://www.chess.com/member/wadoodsm' },
+      { label: 'arXiv', sub: 'wadood_sm', note: 'preprints and papers' },
+      { label: 'IEEE', sub: 'Wadood Sultan Mohammed', note: 'published research' },
     ],
   },
 };

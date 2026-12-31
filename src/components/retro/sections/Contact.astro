@@ -1,239 +1,224 @@
 ---
-// Contact — the last section, and the longest fall. It opens the way the
-// Society knows this site: green channels, hairlines, restraint. The
-// life star goes supernova as you arrive — and the page then falls
-// through the hole it leaves: one drifting transmission, then the
-// crossing — a single thread of light, green where the fall begins,
-// red where it lands — and out the other side into the red era, where
-// the Forum keeps the social banners. Per aspera ad astra.
+// Contact — the last section. The life star collapses as you go down it
+// and goes supernova at the footer, leaving a pulsar. Here the page draws
+// its own pulsar map, after the plaque the Pioneer probes carried: engraved
+// lines out from a centre, one per way to reach the owner. The direct
+// lines come first (each keeps its own hover touch), then elsewhere, and
+// last the blog, a line still being engraved: the next event horizon.
 import { content } from '../../../data/retro-content';
+import { PM, PC, pulsarRays, glyphRay } from '../pulsarmap';
 
 const { contact, identity } = content;
 // email lives in .env (PUBLIC_CONTACT_EMAIL), not in source — same as Terminal.astro
 const email = import.meta.env.PUBLIC_CONTACT_EMAIL ?? '';
 const github = contact.socials.find((s) => s.icon === 'github');
 const linkedin = contact.socials.find((s) => s.icon === 'linkedin');
-const latestPost = contact.threads.posts[0];
+const { transmissions: tx, threads, blog } = contact;
+const latestPost = threads.posts[0];
 const year = new Date().getFullYear();
 
-// the Society brands with numerals — the Forum's rows carry them
-const numerals = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii'];
+// the direct lines, in order; a social missing from data drops its line
+const direct = contact.direct.filter((d) => (d.id !== 'github' || github) && (d.id !== 'linkedin' || linkedin));
+const dir = Object.fromEntries(direct.map((d) => [d.id, d]));
+
+const elsewhere = [
+  {
+    label: 'Threads',
+    sub: threads.handle,
+    url: threads.url as string | undefined,
+    echo: latestPost ? `“${latestPost.text}”` : 'awaiting transmission…',
+  },
+  ...contact.outposts.map((o) => ({ label: o.label, sub: o.sub, url: o.url, echo: o.note })),
+];
+
+// every line on the map, in order
+const lines = [
+  ...direct.map((d) => ({ label: d.label, echo: d.sub })),
+  ...elsewhere.map((e) => ({ label: e.label, echo: e.echo })),
+  { label: blog.label, echo: blog.status },
+];
+const rays = pulsarRays([direct.length, elsewhere.length, 1]);
+const horizon = lines.length - 1;
+const chOf = (id: string): number => direct.findIndex((d) => d.id === id);
 ---
 
 <section id="contact" class="contact-shell">
-    <!-- the red tide: a fixed veil whose opacity is driven by scroll -->
-    <div class="mars-veil" aria-hidden="true"></div>
+  <section class="panel tx px-8 sm:px-16 lg:px-28" aria-labelledby="tx-title">
+    <div id="transmissions" class="mx-auto w-full max-w-2xl lg:max-w-5xl">
+      <p class="page-kicker mb-4 text-xs uppercase">{tx.kicker}</p>
+      <h2 id="tx-title" class="page-title mb-4">{contact.heading}</h2>
+      <p class="tx-note">{contact.note}</p>
 
-    <!-- ================= act i: the connection ================= -->
-    <section class="panel connect px-8 sm:px-16 lg:px-28">
-      <div class="mx-auto w-full max-w-2xl pt-16 pb-20 lg:pt-20">
-        <p class="page-kicker mb-4 text-xs uppercase">06 — the connection</p>
-        <h2 class="page-title mb-4">{contact.heading}</h2>
-        <p class="mb-6 max-w-md text-sm leading-relaxed sm:text-base" style="color: var(--retro-text-muted);">
-          {contact.note}
-        </p>
+      <div class="tx-grid">
+        <!-- the pulsar map: decorative (the rows are the links), but alive —
+             hover a line, or a row, and that line is engraved in gold -->
+        <figure class="tx-map" aria-hidden="true">
+          <svg class="pm" viewBox={`0 0 ${PM} ${PM}`}>
+            <line class="pm-galactic" x1={PC} y1={PC} x2={PM - 2} y2={PC}></line>
+            {
+              rays.map((r, i) => (
+                <g class={`pm-ray pm-${r.tier}`} data-ch={i} data-label={lines[i].label} data-echo={lines[i].echo}>
+                  <line class="pm-base" x1={PC} y1={PC} x2={r.x2} y2={r.y2} />
+                  <line class="pm-ink" x1={PC} y1={PC} x2={r.x2} y2={r.y2} pathLength="1" />
+                  <circle class="pm-tip" cx={r.x2} cy={r.y2} r="1.7" />
+                </g>
+              ))
+            }
+            <circle class="pm-pulse" cx={PC} cy={PC} r="6"></circle>
+            <circle class="pm-core" cx={PC} cy={PC} r="2.3"></circle>
+          </svg>
+          <figcaption class="pm-caption" data-idle={tx.hint} data-idle-touch={tx.hintTouch}>{tx.hint}</figcaption>
+        </figure>
 
-        <!-- email: the direct line (the address stays out of the markup) -->
-        <a href={`mailto:${email}`} class="channel ch-mail">
-          <span class="channel-glyph" aria-hidden="true">
-            <span class="g-rest">@</span>
-            <span class="g-hover">✉</span>
-          </span>
-          <span class="channel-body">
-            <span class="channel-label">Email Me</span>
-            <span class="channel-sub">direct line</span>
-          </span>
-          <span class="channel-arrow" aria-hidden="true">↗</span>
-        </a>
+        <div class="tx-log">
+          <!-- ---- the direct lines: each keeps its own hover touch ---- -->
+          <p class="tx-group">{tx.directLabel}</p>
 
-        <!-- resume: the dossier — hover and it opens for inspection -->
-        <a href="/resume.pdf" download class="channel ch-dossier" aria-label="Download resume (PDF)">
-          <span class="channel-glyph" aria-hidden="true">pdf</span>
-          <span class="channel-body">
-            <span class="channel-label">Resume</span>
-            <span class="channel-sub">the dossier</span>
-          </span>
-          <span class="channel-arrow" aria-hidden="true">↓</span>
-          <!-- resume-preview.jpg is page 1 of resume.pdf, pre-rendered at 480px (2x its 240px slot);
-               regenerate it whenever the pdf changes -->
-          <span class="dossier-preview" aria-hidden="true">
-            <img src="/resume-preview.jpg" alt="" width="480" height="621" loading="lazy" decoding="async" />
-          </span>
-        </a>
-
-        {
-          github && (
-            <a href={github.url} target="_blank" rel="noopener" class="channel ch-code">
-              <span class="channel-glyph" aria-hidden="true">
-                {'</>'}
-              </span>
-              <span class="channel-body">
-                <span class="channel-label">
-                  {github.label}
-                  <span class="caret" aria-hidden="true">
-                    ▍
-                  </span>
+          {
+            dir.email && (
+              <a href={`mailto:${email}`} class="channel ch-mail" data-ch={chOf('email')}>
+                <span class="channel-glyph" aria-hidden="true">
+                  <span class="g-rest">@</span>
+                  <span class="g-hover">✉</span>
                 </span>
-                <span class="channel-sub">the source</span>
-              </span>
-              <span class="channel-arrow" aria-hidden="true">↗</span>
-            </a>
-          )
-        }
-
-        {
-          linkedin && (
-            <a href={linkedin.url} target="_blank" rel="noopener" class="channel ch-record">
-              <span class="channel-glyph" aria-hidden="true">in</span>
-              <span class="channel-body">
-                <span class="channel-label">{linkedin.label}</span>
-                <span class="channel-sub">the record</span>
-              </span>
-              <span class="seal" aria-hidden="true"></span>
-              <span class="channel-arrow" aria-hidden="true">↗</span>
-            </a>
-          )
-        }
-
-        <!-- the terminal: the other face of this site -->
-        <a href="/" class="channel ch-term">
-          <span class="channel-glyph" aria-hidden="true">&gt;_</span>
-          <span class="channel-body">
-            <span class="channel-label">The Terminal</span>
-            <span class="channel-sub">wsl mode</span>
-          </span>
-          <span class="channel-arrow" aria-hidden="true">↗</span>
-        </a>
-      </div>
-
-      <!-- the way down: something waits beneath the last hairline -->
-      <a href="#the-descent" class="descent-cue" aria-label="Continue — the descent">
-        <span class="cue-text">the descent</span>
-        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-          <path d="M4 7l6 6 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
-        </svg>
-      </a>
-    </section>
-
-    <!-- ================= fall i: the signal drifts ================= -->
-    <section id="the-descent" class="panel descent d1 px-8 sm:px-16">
-      <div class="d-inner rr-reveal">
-        <p class="d-kicker">transmission drift</p>
-        <p class="d-motto">per aspera ad astra</p>
-        <p class="d-sub">through hardships, to the stars — but out here, the stars are turning red.</p>
-      </div>
-    </section>
-
-    <!-- ================= fall ii: the crossing ================= -->
-    <!-- One thread of light runs from the drift down to the Forum floor —
-         green where the fall begins, red where it lands. A single ember
-         rides it with the scroll. No spectacle: the passage is a line. -->
-    <section class="panel crossing" aria-hidden="true">
-      <div class="cross-line"></div>
-      <div class="cross-ember"></div>
-      <span class="cross-word" data-c="0.32" style="right: calc(50% + 2.6rem); top: 32%; color: #c8cdd7;">the void bends</span>
-      <span class="cross-word" data-c="0.68" style="left: calc(50% + 2.6rem); top: 68%; color: #ff5e2e;">a red world rises</span>
-      <!-- the dawn: the ember strikes the floor and the horizon breaks red -->
-      <div class="cross-dawn"></div>
-      <!-- the burn: flame and sparks at the seam — the old chapter catches,
-           and the new world rises out of the fire -->
-      <div class="cross-burn">
-        <div class="cross-fire"></div>
-        <div class="cross-fire-down"><div class="cross-fire"></div></div>
-        <canvas class="cross-sparks"></canvas>
-      </div>
-    </section>
-
-    <!-- ================= act ii: the forum ================= -->
-    <section class="panel forum px-8 sm:px-16 lg:px-28">
-      <div class="mars-limb" aria-hidden="true"></div>
-      <div class="forum-inner rr-reveal mx-auto w-full max-w-2xl">
-        <p class="page-kicker rr-kicker mb-4 text-xs uppercase">07 — the forum</p>
-        <h2 class="forum-title mb-4">The Forum</h2>
-        <p class="forum-note mb-8">
-          <em>omnis vir lupus</em> — every man a wolf. the social transmissions of the red era.
-        </p>
-
-        <!-- the banners: no boxes, only hairlines and house oaths -->
-        <a href={contact.threads.url} target="_blank" rel="noopener" class="frow">
-          <span class="frow-num" aria-hidden="true">{numerals[0]}</span>
-          <span class="frow-body">
-            <span class="frow-name">Threads</span>
-            <span class="frow-house">house mercury — the messenger</span>
-            <!-- #threads-feed: the live API feed mounts here later -->
-            <span class="frow-echo" id="threads-feed">
-              {
-                latestPost ? (
-                  <>
-                    “{latestPost.text}” <span class="frow-date">· {latestPost.date}</span>
-                  </>
-                ) : (
-                  'awaiting transmission…'
-                )
-              }
-            </span>
-            <span class="frow-tag">live feed syncing soon</span>
-          </span>
-          <span class="frow-meta">{contact.threads.handle}</span>
-          <span class="frow-arrow" aria-hidden="true">↗</span>
-        </a>
-
-        <div class="frow frow-still">
-          <span class="frow-num" aria-hidden="true">{numerals[1]}</span>
-          <span class="frow-body">
-            <span class="frow-name">{contact.blog.label}</span>
-            <span class="frow-house">house apollo — the muse</span>
-            <span class="frow-echo">the first howl is being written…</span>
-          </span>
-          <span class="frow-meta">{contact.blog.note}</span>
-        </div>
-
-        {
-          contact.outposts.map((o, idx) => {
-            const inner = (
-              <>
-                <span class="frow-num" aria-hidden="true">
-                  {numerals[idx + 2]}
+                <span class="channel-body">
+                  <span class="channel-label">{dir.email.label}</span>
+                  <span class="channel-sub">{dir.email.sub}</span>
                 </span>
-                <span class="frow-body">
-                  <span class="frow-name">{o.label}</span>
-                  <span class="frow-house">{o.house}</span>
-                </span>
-                <span class="frow-meta">{o.sub}</span>
-                {o.url && (
-                  <span class="frow-arrow" aria-hidden="true">
-                    ↗
-                  </span>
-                )}
-              </>
-            );
-            return o.url ? (
-              <a href={o.url} target="_blank" rel="noopener" class="frow">
-                {inner}
+                <span class="channel-arrow" aria-hidden="true">↗</span>
               </a>
-            ) : (
-              <div class="frow frow-still">{inner}</div>
-            );
-          })
-        }
+            )
+          }
 
-        <footer class="footer-line flex items-center justify-between">
-          <span>© {year} {identity.name}</span>
-          <span class="footer-mono">the howl carries · transmission channels open</span>
-        </footer>
+          {
+            dir.resume && (
+              <a href="/resume.pdf" download class="channel ch-dossier" aria-label="Download resume (PDF)" data-ch={chOf('resume')}>
+                <span class="channel-glyph" aria-hidden="true">pdf</span>
+                <span class="channel-body">
+                  <span class="channel-label">{dir.resume.label}</span>
+                  <span class="channel-sub">{dir.resume.sub}</span>
+                </span>
+                <span class="channel-arrow" aria-hidden="true">↓</span>
+                {/* resume-preview.jpg is page 1 of resume.pdf, pre-rendered at 480px (2x its 240px slot);
+                   regenerate it whenever the pdf changes */}
+                <span class="dossier-preview" aria-hidden="true">
+                  <img src="/resume-preview.jpg" alt="" width="480" height="621" loading="lazy" decoding="async" />
+                </span>
+              </a>
+            )
+          }
+
+          {
+            github && dir.github && (
+              <a href={github.url} target="_blank" rel="noopener" class="channel ch-code" data-ch={chOf('github')}>
+                <span class="channel-glyph" aria-hidden="true">
+                  {'</>'}
+                </span>
+                <span class="channel-body">
+                  <span class="channel-label">
+                    {dir.github.label}
+                    <span class="caret" aria-hidden="true">
+                      ▍
+                    </span>
+                  </span>
+                  <span class="channel-sub">{dir.github.sub}</span>
+                </span>
+                <span class="channel-arrow" aria-hidden="true">↗</span>
+              </a>
+            )
+          }
+
+          {
+            linkedin && dir.linkedin && (
+              <a href={linkedin.url} target="_blank" rel="noopener" class="channel ch-record" data-ch={chOf('linkedin')}>
+                <span class="channel-glyph" aria-hidden="true">in</span>
+                <span class="channel-body">
+                  <span class="channel-label">{dir.linkedin.label}</span>
+                  <span class="channel-sub">{dir.linkedin.sub}</span>
+                </span>
+                <span class="seal" aria-hidden="true"></span>
+                <span class="channel-arrow" aria-hidden="true">↗</span>
+              </a>
+            )
+          }
+
+          {
+            dir.terminal && (
+              <a href="/" class="channel ch-term" data-ch={chOf('terminal')}>
+                <span class="channel-glyph" aria-hidden="true">&gt;_</span>
+                <span class="channel-body">
+                  <span class="channel-label">{dir.terminal.label}</span>
+                  <span class="channel-sub">{dir.terminal.sub}</span>
+                </span>
+                <span class="channel-arrow" aria-hidden="true">↗</span>
+              </a>
+            )
+          }
+
+          <!-- ---- elsewhere: each row's glyph is its own line from the map ---- -->
+          <p class="tx-group">{tx.elsewhereLabel}</p>
+
+          {
+            elsewhere.map((e, k) => {
+              const i = direct.length + k;
+              const last = k === elsewhere.length - 1;
+              const g = glyphRay(rays[i].angle);
+              const inner = (
+                <>
+                  <span class="channel-glyph" aria-hidden="true">
+                    <svg class="ray-glyph" viewBox="0 0 14 14" width="18" height="18">
+                      <circle class="rg-orbit" cx="7" cy="7" r="6" />
+                      <line x1="7" y1="7" x2={g.x2} y2={g.y2} />
+                      <circle cx="7" cy="7" r="1.2" />
+                    </svg>
+                  </span>
+                  <span class="channel-body">
+                    <span class="channel-label">{e.label}</span>
+                    <span class="channel-sub">{e.sub}</span>
+                  </span>
+                  <span class="channel-arrow" aria-hidden="true">
+                    {e.url ? '↗' : ''}
+                  </span>
+                </>
+              );
+              const cls = `channel ch-out${last ? ' ch-last' : ''}`;
+              return e.url ? (
+                <a href={e.url} target="_blank" rel="noopener" class={cls} data-ch={i}>
+                  {inner}
+                </a>
+              ) : (
+                <div class={`${cls} ch-still`} data-ch={i} tabindex="0">
+                  {inner}
+                </div>
+              );
+            })
+          }
+
+          <!-- ---- the next event horizon: the blog, a line still being engraved ---- -->
+          <div class="tx-horizon" data-ch={horizon} tabindex="0">
+            <p class="tx-horizon-kicker">{blog.kicker}</p>
+            <p class="tx-horizon-row">
+              <span class="tx-horizon-name">{blog.label}</span>
+              <span class="tx-soon"><span class="tx-dot" aria-hidden="true"></span>{blog.status}</span>
+            </p>
+            <p class="tx-horizon-note">{blog.note}</p>
+          </div>
+        </div>
       </div>
-    </section>
+
+      <!-- data-life-end: the life star goes supernova as this line arrives -->
+      <footer class="footer-line" data-life-end>
+        <span>© {year} {identity.name}</span>
+        <span class="footer-mono">{tx.signoff}</span>
+      </footer>
+    </div>
+  </section>
 </section>
 
 <style>
-  /* ---- the acts ------------------------------------------------------------ */
-
   .contact-shell {
-    /* --descent: 0 in the green, 1 on the forum floor (set by scroll) */
-    --rr-red: #c1440e;
-    --rr-gold: #c9a227;
-    --rr-parchment: #e8d9b5;
-    --rr-serif: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif;
+    --tx-gold: #c9a227;
+    --tx-gold-hi: #e6c86a;
   }
 
   .panel {
@@ -241,35 +226,20 @@ const numerals = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii'];
     min-height: 100dvh;
     display: flex;
     flex-direction: column;
-    justify-content: center;
-    overflow: hidden;
+    /* clip, not hidden: hidden would make this a scroll box and break the
+       map's sticky pin */
+    overflow: clip;
   }
 
-  .connect {
-    justify-content: flex-start;
+  .tx {
+    padding-top: 4rem;
+    padding-bottom: 3rem;
   }
 
-  /* the red tide rises beneath the content as you fall */
-  .mars-veil {
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    opacity: var(--descent, 0);
-    background:
-      radial-gradient(120% 85% at 50% 118%, rgba(193, 68, 14, 0.34), transparent 62%),
-      linear-gradient(180deg, rgba(0, 0, 0, 0) 25%, rgba(90, 18, 8, 0.5) 100%);
-    transition: opacity 120ms linear;
-  }
-
-  .d1 {
-    background: linear-gradient(180deg, transparent, rgba(90, 18, 8, 0.14));
-  }
-  .crossing {
-    background: linear-gradient(180deg, rgba(90, 18, 8, 0.14), rgba(24, 10, 8, 0.45) 50%, rgba(26, 6, 3, 0.7));
-  }
-  .forum {
-    background: linear-gradient(180deg, rgba(26, 6, 3, 0.7), rgba(12, 3, 2, 0.9));
+  @media (min-width: 1024px) {
+    .tx {
+      padding-top: 5rem;
+    }
   }
 
   .page-kicker {
@@ -289,6 +259,13 @@ const numerals = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii'];
 
   .page-title {
     font-size: clamp(2.3rem, 6vw, 4rem);
+  }
+
+  .tx-note {
+    max-width: 30rem;
+    font-size: 0.92rem;
+    line-height: 1.7;
+    color: var(--retro-text-muted);
   }
 
   /* ---- channels ----------------------------------------------------------- */
@@ -481,799 +458,492 @@ const numerals = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii'];
     color: #3ddc84;
   }
 
-  /* the way down */
-  .descent-cue {
-    position: absolute;
-    bottom: 1.5rem;
-    left: 50%;
-    transform: translateX(-50%);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.4rem;
-    color: var(--retro-gray);
-    text-decoration: none;
-    animation: retro-drift-down 2.4s var(--retro-ease) infinite;
-    transition: color var(--retro-dur-fast) ease;
-  }
+  /* ---- layout: the log, and the map beside it ---------------------------------- */
 
-  .descent-cue:hover {
-    color: var(--rr-red);
-  }
-
-  .cue-text {
+  .tx-group,
+  .tx-horizon-kicker,
+  .tx-soon,
+  .footer-mono {
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 0.56rem;
-    letter-spacing: 0.3em;
-    text-transform: uppercase;
   }
 
-  /* ---- fall i: the drift ---------------------------------------------------- */
+  @media (min-width: 1024px) {
+    .tx-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 17rem;
+      column-gap: 5rem;
+      align-items: start;
+    }
+    .tx-log {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    /* the map pins beside the rows while you read down them */
+    .tx-grid .tx-map {
+      grid-column: 2;
+      grid-row: 1;
+      position: sticky;
+      z-index: 1;
+      top: calc(50vh - 11rem);
+      margin: 3.4rem 0 0;
+      width: 100%;
+    }
+  }
 
-  .d-inner {
-    max-width: 46rem;
-    margin-inline: auto;
+  /* ---- the pulsar map ----------------------------------------------------------- */
+
+  .tx-map {
+    width: min(17rem, 72vw);
+    margin: 2.4rem auto 0;
+    transition: opacity 300ms ease;
+  }
+
+  /* the dossier preview opens where the map stands; the map steps aside */
+  .tx-grid:has(.ch-dossier:hover) .tx-map {
+    opacity: 0;
+  }
+
+  .pm {
+    display: block;
     width: 100%;
-    text-align: center;
-  }
-
-  .d-kicker {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.9rem;
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 0.62rem;
-    letter-spacing: 0.34em;
-    text-transform: uppercase;
-    color: rgba(201, 162, 39, 0.8);
-    margin-bottom: 1.4rem;
-  }
-
-  .d-kicker::before,
-  .d-kicker::after {
-    content: '';
-    width: 26px;
-    height: 1px;
-    background: linear-gradient(90deg, rgba(193, 68, 14, 0.9), rgba(201, 162, 39, 0.7));
-  }
-
-  .d-motto {
-    font-family: var(--rr-serif);
-    font-style: italic;
-    font-size: clamp(2rem, 5vw, 3.4rem);
-    color: var(--rr-parchment);
-    text-shadow: 0 0 30px rgba(193, 68, 14, 0.35);
-  }
-
-  .d-sub {
-    margin: 1.2rem auto 0;
-    max-width: 32rem;
-    font-size: 0.9rem;
-    line-height: 1.7;
-    color: rgba(232, 217, 181, 0.55);
-  }
-
-  /* ---- fall ii: the crossing ------------------------------------------------ */
-
-  /* the thread: hairline plumb from the drift down to the Forum floor,
-     graded green → gold → red — the whole passage in one line */
-  .cross-line {
-    position: absolute;
-    left: 50%;
-    top: 0;
-    bottom: 0;
-    width: 1px;
-    transform: translateX(-0.5px);
-    background: linear-gradient(
-      180deg,
-      transparent,
-      rgba(3, 122, 104, 0.55) 14%,
-      rgba(201, 162, 39, 0.5) 48%,
-      rgba(193, 68, 14, 0.7) 84%,
-      transparent
-    );
-    pointer-events: none;
-  }
-
-  /* the ember rides the thread with the scroll — top and color set by JS */
-  .cross-ember {
-    position: absolute;
-    left: 50%;
-    top: 0;
-    width: 5px;
-    height: 5px;
-    border-radius: 9999px;
-    transform: translate(-50%, -50%);
-    background: var(--ec, #e8b04b);
-    box-shadow:
-      0 0 10px 2px var(--ec, #e8b04b),
-      0 0 32px 9px color-mix(in srgb, var(--ec, #e8b04b) 30%, transparent);
-    opacity: 0;
-    pointer-events: none;
-    will-change: top, opacity;
-  }
-
-  /* quiet fragments beside the thread — they surface in their own band */
-  .cross-word {
-    position: absolute;
-    font-family: var(--rr-serif);
-    font-style: italic;
-    font-size: clamp(0.85rem, 1.5vw, 1.1rem);
-    letter-spacing: 0.22em;
-    white-space: nowrap;
-    opacity: 0;
-    transform: translateY(calc(var(--wy, 0) * 1px));
-    text-shadow: 0 0 14px currentColor;
-    pointer-events: none;
-    will-change: transform, opacity;
-  }
-
-  /* the burn spills past the seam into the Forum — the panel must not
-     clip its own fire, and must paint above the Forum's backdrop */
-  .crossing {
+    height: auto;
     overflow: visible;
-    z-index: 2;
+    cursor: crosshair;
+    touch-action: pan-y;
   }
 
-  /* the dawn: the helldiver's strike — a sudden narrow spark at the seam
-     that flares hot, spreads along the horizon, and settles into the
-     Forum's light. Scale, brightness, and opacity are set per-frame. */
-  .cross-dawn {
-    position: absolute;
-    left: 50%;
-    bottom: 0;
-    width: min(74vw, 54rem);
-    height: 1px;
-    transform: translateX(-50%) scaleX(0.12);
-    background: linear-gradient(
-      90deg,
-      transparent,
-      rgba(255, 94, 46, 0.9) 20%,
-      #ffcea6 50%,
-      rgba(255, 94, 46, 0.9) 80%,
-      transparent
-    );
-    box-shadow:
-      0 0 16px 2px rgba(255, 94, 46, 0.6),
-      0 0 60px 16px rgba(193, 68, 14, 0.32);
+  .pm.has-link {
+    cursor: pointer;
+  }
+
+  .pm line {
+    stroke-linecap: round;
+  }
+
+  /* the long reference line to the galactic centre, as on the plaque */
+  .pm-galactic {
+    stroke: rgba(255, 255, 255, 0.14);
+    stroke-width: 0.6;
+  }
+
+  .pm-base {
+    stroke: var(--tx-gold);
+    stroke-width: 0.8;
+    opacity: 0.55;
+    transition: opacity 600ms ease;
+  }
+
+  .pm-elsewhere .pm-base {
+    opacity: 0.32;
+  }
+
+  .pm-horizon .pm-base {
+    stroke-dasharray: 1.5 3;
+    opacity: 0.45;
+  }
+
+  /* lit: the line is engraved from the centre outward */
+  .pm-ink {
+    stroke: var(--tx-gold-hi);
+    stroke-width: 1.15;
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 1;
+    filter: drop-shadow(0 0 2.5px rgba(201, 162, 39, 0.8));
+    transition: stroke-dashoffset 900ms var(--retro-ease);
+  }
+
+  .pm-ray.on .pm-ink {
+    stroke-dashoffset: 0;
+  }
+
+  .pm-tip {
+    fill: var(--tx-gold-hi);
     opacity: 0;
-    pointer-events: none;
-    will-change: transform, opacity, filter;
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: scale(0.4);
+    transition:
+      opacity 500ms ease 250ms,
+      transform 700ms var(--retro-ease) 250ms;
   }
 
-  /* the burn: everything that catches fire when the strike lands.
-     The container's opacity is gated per-frame; the flame and sparks
-     play once, on their own clocks, when .struck lands on the panel. */
-  .cross-burn {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    pointer-events: none;
-    opacity: 0;
+  .pm-ray.on .pm-tip {
+    opacity: 1;
+    transform: scale(1);
   }
 
-  /* the flame: tongues of fire at the strike point — where the thread
-     meets the floor the page catches, burns hard for a breath, then
-     settles to embers. Narrow and tall so it reads flame, not glow. */
-  .cross-fire {
-    position: absolute;
-    left: 50%;
-    bottom: -6px;
-    width: min(34vw, 24rem);
-    height: 150px;
-    transform: translateX(-50%) scaleY(0.1);
-    transform-origin: 50% 100%;
-    background:
-      radial-gradient(10% 90% at 44% 100%, rgba(255, 224, 175, 0.65), transparent 70%),
-      radial-gradient(8% 75% at 57% 100%, rgba(255, 185, 115, 0.55), transparent 70%),
-      radial-gradient(17% 100% at 50% 100%, rgba(255, 140, 60, 0.6), transparent 65%),
-      radial-gradient(55% 70% at 47% 100%, rgba(255, 120, 50, 0.4), transparent 68%),
-      radial-gradient(80% 55% at 53% 100%, rgba(193, 68, 14, 0.45), transparent 72%);
-    filter: blur(7px);
-    opacity: 0;
+  .pm.tuned .pm-ray:not(.on) .pm-base {
+    opacity: 0.18;
   }
 
-  /* the mirror: the same fire reflected below the line, as if the seam
-     were the surface of something molten — dimmer, softer, symmetric */
-  .cross-fire-down {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 6px;
-    height: 150px;
-    transform: scaleY(-1);
-    opacity: 0.6;
-    filter: blur(3px);
-    pointer-events: none;
+  /* the next event horizon: its line is still being engraved, and lets go */
+  .pm-horizon:not(.on) .pm-ink {
+    animation: pm-engrave 7s ease-in-out infinite;
   }
 
-  .cross-fire-down .cross-fire {
-    bottom: 0;
-  }
-
-  /* one full second of fire before the settle — two leaps, three licks */
-  .struck .cross-fire {
-    animation: fire-flare 1800ms var(--retro-ease) forwards;
-  }
-
-  @keyframes fire-flare {
+  @keyframes pm-engrave {
     0% {
+      stroke-dashoffset: 1;
       opacity: 0;
-      transform: translateX(-50%) scaleY(0.1);
     }
-    6% {
-      opacity: 1;
-      transform: translateX(-50%) scaleY(1.25);
+    15% {
+      opacity: 0.8;
     }
-    18% {
-      opacity: 0.92;
-      transform: translateX(-50%) scaleY(1);
+    60% {
+      stroke-dashoffset: 0.45;
+      opacity: 0.8;
     }
-    30% {
-      opacity: 1;
-      transform: translateX(-50%) scaleY(1.3);
-    }
-    45% {
-      opacity: 0.9;
-      transform: translateX(-50%) scaleY(1.08);
-    }
-    58% {
-      opacity: 1;
-      transform: translateX(-50%) scaleY(1.18);
-    }
-    78% {
-      opacity: 0.55;
-      transform: translateX(-50%) scaleY(0.78);
-    }
+    85%,
     100% {
-      opacity: 0.28;
-      transform: translateX(-50%) scaleY(0.5);
+      stroke-dashoffset: 0.45;
+      opacity: 0;
     }
   }
 
-  /* sparks off the strike: a thousand grains of white-hot metal thrown
-     off the line for a second, up and down alike — drawn on a canvas
-     centred on the seam, painted per-frame by the spark system */
-  .cross-sparks {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: -190px;
-    width: 100%;
-    height: 380px;
-    pointer-events: none;
+  /* the centre keeps the pulsar's time */
+  .pm-core {
+    fill: var(--tx-gold-hi);
+    filter: drop-shadow(0 0 3px rgba(230, 200, 106, 0.9));
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .cross-ember {
-      display: none;
-    }
-    .cross-word {
-      opacity: 0.7;
-      transform: none;
-    }
-    .cross-dawn {
-      opacity: 0.45;
-      transform: translateX(-50%) scaleX(1);
-    }
-    .cross-burn {
-      display: none;
-    }
+  .pm-pulse {
+    fill: none;
+    stroke: var(--tx-gold);
+    stroke-width: 0.6;
+    animation: pm-beat 720ms ease-in-out infinite;
   }
 
-  /* ---- act ii: the forum ------------------------------------------------------ */
-
-  /* mars underfoot: you landed */
-  .mars-limb {
-    position: absolute;
-    left: 50%;
-    bottom: -52vh;
-    transform: translateX(-50%);
-    width: 160vw;
-    height: 62vh;
-    border-radius: 50% 50% 0 0 / 100% 100% 0 0;
-    background: radial-gradient(ellipse at 50% -10%, #6e2210 0%, #3a1006 50%, #160502 100%);
-    box-shadow: 0 -30px 110px rgba(193, 68, 14, 0.3);
-    pointer-events: none;
-  }
-
-  /* the atmosphere: a thin arc of light along the limb, pulsing slowly
-     through the shades of the red era — crimson at rest, gold-red at
-     full breath. the planet is alive down there */
-  .mars-limb::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    box-shadow:
-      0 -1px 0 rgba(214, 60, 70, 0.5),
-      0 -9px 24px rgba(178, 30, 45, 0.32),
-      0 -34px 85px rgba(139, 22, 32, 0.3);
-    animation: mars-breathe 6s ease-in-out infinite;
-  }
-
-  @keyframes mars-breathe {
+  @keyframes pm-beat {
     0%,
     100% {
       opacity: 0.55;
-      box-shadow:
-        0 -1px 0 rgba(214, 60, 70, 0.5),
-        0 -9px 24px rgba(178, 30, 45, 0.32),
-        0 -34px 85px rgba(139, 22, 32, 0.3);
     }
     50% {
-      opacity: 1;
-      box-shadow:
-        0 -1px 0 rgba(255, 176, 100, 0.62),
-        0 -9px 28px rgba(236, 130, 55, 0.36),
-        0 -36px 95px rgba(201, 90, 25, 0.34);
+      opacity: 0.1;
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .mars-limb::before {
-      animation: none;
-      opacity: 0.75;
-    }
-  }
-
-  .forum-inner {
-    position: relative;
-    z-index: 1;
-  }
-
-  .rr-kicker {
-    color: rgba(201, 162, 39, 0.9);
-  }
-
-  .rr-kicker::before {
-    background: linear-gradient(90deg, rgba(193, 68, 14, 0.9), rgba(201, 162, 39, 0.8));
-  }
-
-  .forum-title {
-    font-family: var(--rr-serif);
-    font-size: clamp(2.2rem, 5.5vw, 3.6rem);
-    background: linear-gradient(110deg, #e8b04b 10%, #f0e2c0 45%, #c1440e 95%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-
-  .forum-note {
-    max-width: 32rem;
-    font-size: 0.9rem;
-    line-height: 1.7;
-    color: rgba(232, 217, 181, 0.5);
-  }
-
-  .forum-note em {
-    font-family: var(--rr-serif);
-    color: rgba(232, 217, 181, 0.75);
-  }
-
-  /* ---- the banners: hairlines, numerals, house oaths — no boxes -------------- */
-
-  .frow {
-    display: flex;
-    align-items: baseline;
-    gap: 1.3rem;
-    padding: 1rem 0;
-    border-top: 1px solid rgba(201, 162, 39, 0.16);
-    text-decoration: none;
-  }
-
-  .frow:last-of-type {
-    border-bottom: 1px solid rgba(201, 162, 39, 0.16);
-  }
-
-  .frow-still {
-    cursor: default;
-  }
-
-  .frow-num {
-    flex: 0 0 2.6rem;
-    font-family: var(--rr-serif);
-    font-style: italic;
-    font-size: 0.95rem;
-    color: rgba(201, 162, 39, 0.55);
-    transition: color var(--retro-dur-fast) ease;
-  }
-
-  a.frow:hover .frow-num {
-    color: var(--rr-red);
-  }
-
-  .frow-body {
-    display: flex;
-    flex-direction: column;
-    gap: 0.3rem;
-    min-width: 0;
-    /* claim the middle so numeral/name never wrap apart */
-    flex: 1 1 0;
-  }
-
-  .frow-name {
-    font-family: var(--rr-serif);
-    font-size: 1.35rem;
-    color: #f0e2c0;
-    transition: letter-spacing 450ms var(--retro-ease);
-  }
-
-  a.frow:hover .frow-name {
-    background: linear-gradient(110deg, #c1440e 20%, #e8b04b 40%, #f0e2c0 60%, #c1440e 80%);
-    background-size: 220% 100%;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    animation: rr-shine 1.8s linear infinite;
-  }
-
-  .frow-house {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 0.6rem;
-    letter-spacing: 0.24em;
-    text-transform: uppercase;
-    color: rgba(193, 68, 14, 0.85);
-    transition: letter-spacing 450ms var(--retro-ease);
-  }
-
-  a.frow:hover .frow-house {
-    letter-spacing: 0.3em;
-  }
-
-  .frow-echo {
-    margin-top: 0.45rem;
-    font-family: var(--rr-serif);
-    font-style: italic;
-    font-size: 0.82rem;
+  .pm-caption {
+    margin-top: 1.1rem;
+    min-height: 3.2em;
+    text-align: center;
+    font-size: 0.78rem;
     line-height: 1.6;
-    color: rgba(232, 217, 181, 0.55);
-    /* the banner keeps its line — long echoes get two of them */
+    color: rgba(255, 255, 255, 0.38);
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
+    transition: color 450ms ease;
   }
 
-  .frow-date {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-style: normal;
-    font-size: 0.6rem;
-    letter-spacing: 0.16em;
-    color: rgba(232, 217, 181, 0.35);
+  .tx-map.tuned .pm-caption {
+    color: rgba(255, 255, 255, 0.75);
   }
 
-  .frow-tag {
-    margin-top: 0.35rem;
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 0.55rem;
+  /* ---- the log -------------------------------------------------------------- */
+
+  .tx-group {
+    margin: 2.2rem 0 0.5rem;
+    font-size: 0.56rem;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: rgba(201, 162, 39, 0.6);
+  }
+
+  .tx-log > .tx-group:first-child {
+    margin-top: 2.6rem;
+  }
+
+  /* the last hairline of each group */
+  .ch-last {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  /* elsewhere: quieter; the glyph is the row's own line from the map */
+  .ray-glyph line {
+    stroke: var(--tx-gold);
+    stroke-width: 1;
+    stroke-linecap: round;
+    opacity: 0.55;
+    transition: opacity 450ms ease;
+  }
+
+  .ray-glyph circle {
+    fill: var(--tx-gold);
+    opacity: 0.8;
+  }
+
+  /* a faint dial around the mini line, so it reads as a bearing, not an arrow */
+  .ray-glyph .rg-orbit {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.14);
+    stroke-width: 0.7;
+    opacity: 1;
+  }
+
+  .ch-out.on .ray-glyph line,
+  .ch-out:hover .ray-glyph line {
+    opacity: 1;
+  }
+
+  .ch-out .channel-label {
+    font-size: 0.98rem;
+  }
+
+  .ch-out .channel-arrow {
+    width: 0.8em;
+  }
+
+  .ch-still {
+    cursor: default;
+    outline: none;
+  }
+
+  .channel:focus-visible .channel-label {
+    text-decoration: underline;
+    text-decoration-color: var(--retro-accent);
+    text-underline-offset: 0.3em;
+  }
+
+  /* ---- the next event horizon ------------------------------------------------ */
+
+  .tx-horizon {
+    margin-top: 2.8rem;
+    outline: none;
+  }
+
+  .tx-horizon-kicker {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    font-size: 0.58rem;
     letter-spacing: 0.26em;
     text-transform: uppercase;
-    color: rgba(201, 162, 39, 0.5);
+    color: rgba(201, 162, 39, 0.75);
   }
 
-  .frow-meta {
-    margin-left: auto;
-    flex-shrink: 0;
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 0.66rem;
-    letter-spacing: 0.1em;
-    color: rgba(201, 162, 39, 0.7);
+  .tx-horizon-kicker::before {
+    content: '';
+    width: 26px;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(201, 162, 39, 0.85), transparent);
   }
 
-  .frow-arrow {
-    color: rgba(232, 217, 181, 0.35);
-    transition:
-      transform 450ms var(--retro-ease),
-      color 450ms ease;
+  .tx-horizon-row {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.1rem;
+    margin-top: 0.5rem;
   }
 
-  a.frow:hover .frow-arrow {
-    color: #c9a227;
-    transform: translate(6px, -5px);
+  .tx-horizon-name {
+    font-family: var(--retro-font-display);
+    font-size: clamp(1.5rem, 3.4vw, 1.9rem);
+    letter-spacing: var(--retro-tracking-wide);
+    transition: letter-spacing 450ms var(--retro-ease);
   }
 
-  @keyframes rr-shine {
-    from {
-      background-position: 220% 0;
+  .tx-horizon.on .tx-horizon-name {
+    letter-spacing: 0.16em;
+  }
+
+  .tx-soon {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-size: 0.58rem;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--tx-gold);
+  }
+
+  .tx-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 9999px;
+    border: 1px solid var(--tx-gold);
+    animation: tx-acquire 2.8s ease-in-out infinite;
+  }
+
+  @keyframes tx-acquire {
+    0%,
+    100% {
+      opacity: 0.35;
+      box-shadow: 0 0 0 rgba(201, 162, 39, 0);
     }
-    to {
-      background-position: -20% 0;
-    }
-  }
-
-  @media (max-width: 640px) {
-    .frow {
-      flex-wrap: wrap;
-    }
-    .frow-meta {
-      margin-left: 3.9rem;
-      order: 4;
-      flex-basis: 100%;
-    }
-  }
-
-  /* ---- reveal + footer ------------------------------------------------------ */
-
-  .rr-reveal {
-    opacity: 0;
-    transform: translateY(26px);
-    transition:
-      opacity 900ms var(--retro-ease),
-      transform 900ms var(--retro-ease);
-  }
-
-  .rr-reveal.lit {
-    opacity: 1;
-    transform: none;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .rr-reveal {
+    50% {
       opacity: 1;
-      transform: none;
-      transition: none;
-    }
-    .descent-cue {
-      animation: none;
-    }
-    a.frow:hover .frow-name {
-      animation: none;
+      box-shadow: 0 0 8px rgba(201, 162, 39, 0.6);
     }
   }
+
+  .tx-horizon-note {
+    margin-top: 0.45rem;
+    max-width: 32rem;
+    font-size: 0.82rem;
+    line-height: 1.6;
+    color: rgba(255, 255, 255, 0.45);
+  }
+
+  /* ---- footer ----------------------------------------------------------------- */
 
   .footer-line {
-    margin-top: 3.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 4.5rem;
+    padding-top: 1.2rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
     font-size: 0.68rem;
     letter-spacing: 0.14em;
     color: rgba(232, 217, 181, 0.45);
   }
 
   .footer-mono {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 0.6rem;
-    letter-spacing: 0.22em;
+    font-size: 0.56rem;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+  }
+
+  @media (max-width: 640px) {
+    .tx {
+      /* the footer clears the fixed terminal button */
+      padding-bottom: 6.5rem;
+    }
+    .footer-line {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.5rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pm-pulse,
+    .tx-dot,
+    .pm-horizon:not(.on) .pm-ink {
+      animation: none;
+    }
+    .pm-ink,
+    .pm-tip {
+      transition: none;
+    }
+    .tx-dot {
+      opacity: 1;
+    }
   }
 </style>
 
 <script>
-  // ---- the descent: one rAF drives the veil and the ember -------------------
-  const shell = document.querySelector<HTMLElement>('.contact-shell');
-  const cross = document.querySelector<HTMLElement>('.crossing');
-  const ember = document.querySelector<HTMLElement>('.cross-ember');
-  const dawn = document.querySelector<HTMLElement>('.cross-dawn');
-  const burn = document.querySelector<HTMLElement>('.cross-burn');
-  const words = Array.from(document.querySelectorAll<HTMLElement>('.cross-word'));
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
-
-  // the ember cools from era to era: green → gold → red
-  const stops: [number, number, number][] = [
-    [61, 220, 132],
-    [232, 176, 75],
-    [255, 94, 46],
-  ];
-  function emberColor(t: number): string {
-    const x = clamp01(t) * (stops.length - 1);
-    const i = Math.min(Math.floor(x), stops.length - 2);
-    const f = x - i;
-    const c = stops[i].map((v, k) => Math.round(v + (stops[i + 1][k] - v) * f));
-    return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+  // ---- the pulsar map: hover a line (or its row) and it is engraved ----------
+  // All motion is CSS (transitions + one slow engraving loop on the horizon
+  // line), so nothing runs per frame; this only moves the "on" state around.
+  const map = document.querySelector<HTMLElement>('.tx-map');
+  const svg = map?.querySelector<SVGSVGElement>('.pm') ?? null;
+  const caption = map?.querySelector<HTMLElement>('.pm-caption') ?? null;
+  const rays = Array.from(map?.querySelectorAll<SVGGElement>('.pm-ray') ?? []);
+  const rows = Array.from(document.querySelectorAll<HTMLElement>('.tx-log [data-ch]'));
+  const touch = matchMedia('(hover: none)').matches;
+  let lit = -1;
+  if (touch && caption?.dataset.idleTouch) {
+    caption.dataset.idle = caption.dataset.idleTouch;
+    caption.textContent = caption.dataset.idle;
   }
 
-  let raf = 0;
-  // the strike fires once per descent, on its own clock — a wheel tick
-  // can jump the scroll past the seam, but the spark still gets its moment
-  let struckAt = -1;
-  let prevNow = 0;
+  const rowFor = (ch: number): HTMLElement | undefined => rows.find((r) => Number(r.dataset.ch) === ch);
 
-  // ---- the spark shower: ~1400 grains thrown off the line for a second,
-  // mirrored above and below the seam, drawn additively on the canvas
-  const sparksCanvas = document.querySelector<HTMLCanvasElement>('.cross-sparks');
-  const sctx = sparksCanvas?.getContext('2d') ?? null;
-  interface Spark {
-    x: number;
-    y: number;
-    vx: number;
-    vy: number;
-    birth: number;
-    life: number;
-    hue: number;
-  }
-  let sparks: Spark[] = [];
-
-  function igniteSparks(now: number): void {
-    if (!sparksCanvas || !sctx) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = sparksCanvas.clientWidth;
-    const h = sparksCanvas.clientHeight;
-    sparksCanvas.width = Math.round(w * dpr);
-    sparksCanvas.height = Math.round(h * dpr);
-    sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const cx = w / 2;
-    const spread = Math.min(w * 0.3, 460);
-    sparks = [];
-    for (let i = 0; i < 1400; i++) {
-      const r = Math.pow(Math.random(), 2.2); // dense at the strike point
-      sparks.push({
-        x: cx + (Math.random() < 0.5 ? -1 : 1) * r * spread,
-        y: h / 2,
-        vx: (Math.random() - 0.5) * 90,
-        vy: (Math.random() < 0.5 ? -1 : 1) * (40 + Math.random() * 260),
-        birth: now + Math.random() * 850, // the shower lasts about a second
-        life: 350 + Math.random() * 700,
-        hue: 18 + Math.random() * 30,
-      });
+  function light(ch: number): void {
+    if (ch === lit || ch >= rays.length) return;
+    lit = ch;
+    rays.forEach((r, i) => r.classList.toggle('on', i === ch));
+    rows.forEach((r) => r.classList.toggle('on', Number(r.dataset.ch) === ch));
+    svg?.classList.toggle('tuned', ch >= 0);
+    svg?.classList.toggle('has-link', ch >= 0 && rowFor(ch)?.tagName === 'A');
+    map?.classList.toggle('tuned', ch >= 0);
+    if (caption) {
+      const d = ch >= 0 ? rays[ch].dataset : null;
+      caption.textContent = d ? `${d.label} — ${d.echo}` : (caption.dataset.idle ?? '');
     }
   }
 
-  function drawSparks(now: number, dt: number): void {
-    if (!sparksCanvas || !sctx || sparks.length === 0) return;
-    const w = sparksCanvas.clientWidth;
-    const h = sparksCanvas.clientHeight;
-    sctx.clearRect(0, 0, w, h);
-    sctx.globalCompositeOperation = 'lighter';
-    let alive = false;
-    for (const sp of sparks) {
-      if (now < sp.birth) {
-        alive = true;
-        continue;
-      }
-      const age = now - sp.birth;
-      if (age > sp.life) continue;
-      alive = true;
-      sp.x += sp.vx * dt;
-      sp.y += sp.vy * dt;
-      sp.vx *= 0.985;
-      sp.vy *= 0.985;
-      const k = 1 - age / sp.life;
-      sctx.fillStyle = `hsla(${sp.hue.toFixed(0)}, 100%, ${(62 + 30 * k).toFixed(0)}%, ${(0.9 * k).toFixed(3)})`;
-      sctx.fillRect(sp.x, sp.y, 1.5, 1.5);
-    }
-    if (!alive) {
-      sparks = [];
-      sctx.clearRect(0, 0, w, h);
-    }
-  }
-
-  function frame(now: number): void {
-    raf = 0;
-    const vh = window.innerHeight;
-
-    // the red tide: how far this section has been scrolled through (0 with
-    // its top at the viewport's top, 1 with its bottom at the viewport's)
-    if (shell) {
-      const sr = shell.getBoundingClientRect();
-      const span = sr.height - vh;
-      const p = span > 0 ? clamp01(-sr.top / span) : 0;
-      shell.style.setProperty('--descent', clamp01((p - 0.08) / 0.72).toFixed(3));
-    }
-
-    // the ember tracks the viewport's center down the thread
-    if (!reduced && cross && ember) {
-      const r = cross.getBoundingClientRect();
-      if (r.bottom > 0 && r.top < vh) {
-        // traw runs past 1 while the panel scrolls out — the dawn needs it
-        const traw = (vh * 0.5 - r.top) / r.height;
-        const t = clamp01(traw);
-        ember.style.top = `${(t * 100).toFixed(2)}%`;
-        ember.style.opacity = (clamp01(Math.min(t, 1 - t) / 0.1) * 0.95).toFixed(3);
-        ember.style.setProperty('--ec', emberColor(t));
-
-        // fragments surface in their own band of the fall, drift, let go
-        for (const w of words) {
-          const c = parseFloat(w.dataset.c ?? '0.5');
-          const wp = clamp01(1 - Math.abs(t - c) / 0.3);
-          w.style.opacity = (Math.pow(wp, 1.3) * 0.85).toFixed(3);
-          w.style.setProperty('--wy', ((c - t) * 26).toFixed(1));
-        }
-
-        // the dawn: the strike is sudden — a narrow white-hot spark that
-        // flares on its own clock, spreads, and settles into the new world
-        if (dawn) {
-          if (traw >= 0.64 && struckAt < 0) {
-            struckAt = now;
-            cross.classList.add('struck'); // the flame plays once
-            igniteSparks(now); // and the shower with it
-          }
-          if (traw < 0.5 && struckAt >= 0) {
-            struckAt = -1; // climbed back out — re-arm
-            cross.classList.remove('struck');
-            sparks = [];
-          }
-
-          // attack in 100ms, burn white-hot for ~450ms, then let it cool
-          let flare = 0;
-          let spread = 0.12;
-          if (struckAt >= 0) {
-            const u = clamp01((now - struckAt) / 1000);
-            flare = u < 0.1 ? u / 0.1 : u < 0.55 ? 1 : 1 - (u - 0.55) / 0.45;
-            spread = 0.12 + 0.88 * (1 - Math.pow(1 - u, 3));
-          }
-
-          // gate fades the settled line if you back up past the seam;
-          // out lets it go once the Forum owns the screen
-          const gate = clamp01((traw - 0.58) / 0.06);
-          const out = clamp01((traw - 1.08) / 0.22);
-          const hold = struckAt >= 0 ? 0.55 * gate : 0;
-          dawn.style.opacity = (Math.max(flare, hold) * (1 - out)).toFixed(3);
-          dawn.style.transform = `translateX(-50%) scaleX(${spread.toFixed(3)})`;
-          dawn.style.filter = `brightness(${(1 + 1.8 * flare).toFixed(3)})`;
-          if (burn) {
-            burn.style.opacity = (struckAt >= 0 ? gate * (1 - out) : 0).toFixed(3);
-          }
-        }
-      }
-    }
-
-    drawSparks(now, Math.min(now - prevNow, 50) / 1000);
-    prevNow = now;
-
-    if (onStage && !document.hidden) raf = requestAnimationFrame(frame);
-  }
-
-  // The descent only animates while Contact is actually on screen: above
-  // it, the loop sleeps (one last frame zeroes the veil on the way out).
-  let onStage = false;
-  const wakeDescent = (): void => {
-    if (!raf && !document.hidden) raf = requestAnimationFrame(frame);
-  };
-  if (shell) {
-    new IntersectionObserver(
-      (entries) => {
-        onStage = entries[entries.length - 1].isIntersecting;
-        wakeDescent();
-      },
-      { rootMargin: '10% 0px 10% 0px' }
-    ).observe(shell);
-  }
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      cancelAnimationFrame(raf);
-      raf = 0;
-    } else if (onStage) {
-      wakeDescent();
-    }
+  // which line the pointer is nearest, by angle, measured from the centre
+  const ends = rays.map((r) => {
+    const l = r.querySelector('line')!;
+    return { x: Number(l.getAttribute('x2')), y: Number(l.getAttribute('y2')) };
   });
-
-  // ---- the forum renames the star: the remnant becomes RED RISING -----------
-  const forum = document.querySelector('.forum');
-  if (forum) {
-    const forumIo = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          window.dispatchEvent(
-            new CustomEvent('orbit:star-label', {
-              detail: { label: e.isIntersecting ? 'RED RISING' : '' },
-            })
-          );
-        }
-      },
-      { threshold: 0.45 }
-    );
-    forumIo.observe(forum);
+  function nearest(clientX: number, clientY: number): number {
+    if (!svg) return -1;
+    const b = svg.getBoundingClientRect();
+    const vb = svg.viewBox.baseVal;
+    const x = ((clientX - b.left) / b.width) * vb.width - vb.width / 2;
+    const y = ((clientY - b.top) / b.height) * vb.height - vb.height / 2;
+    if (Math.hypot(x, y) < vb.width * 0.06) return lit; // the centre: hold
+    const a = Math.atan2(y, x);
+    let best = -1;
+    let bestD = Infinity;
+    ends.forEach((e, i) => {
+      const ea = Math.atan2(e.y - vb.height / 2, e.x - vb.width / 2);
+      let d = Math.abs(a - ea);
+      if (d > Math.PI) d = 2 * Math.PI - d;
+      if (d < bestD) (bestD = d), (best = i);
+    });
+    return best;
   }
 
-  // ---- reveals: each act lights as it enters --------------------------------
-  const reveals = document.querySelectorAll('.rr-reveal');
+  if (svg) {
+    svg.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'touch') light(nearest(e.clientX, e.clientY));
+    });
+    svg.addEventListener('pointerleave', (e) => {
+      if (e.pointerType !== 'touch') light(-1);
+    });
+    // click opens the lit line's channel; on touch the first tap lights it
+    svg.addEventListener('click', (e) => {
+      const ch = nearest(e.clientX, e.clientY);
+      if (touch && ch !== lit) return light(ch);
+      const row = rowFor(ch);
+      if (row instanceof HTMLAnchorElement) row.click();
+      else light(ch);
+    });
+  }
 
-  if (reduced) {
-    reveals.forEach((el) => el.classList.add('lit'));
-  } else {
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (e.isIntersecting) {
-            e.target.classList.add('lit');
-            io.unobserve(e.target);
-          }
-        }
+  for (const r of rows) {
+    const ch = Number(r.dataset.ch);
+    if (!touch) {
+      r.addEventListener('pointerenter', () => light(ch));
+      r.addEventListener('pointerleave', () => light(-1));
+    }
+    r.addEventListener('focus', () => light(ch));
+    r.addEventListener('blur', () => light(-1));
+  }
+
+  // phones: the row nearest the middle of the screen lights its line
+  // (only while the section is on screen)
+  let onStage = false;
+  const shell = document.querySelector('.contact-shell');
+  if (shell) new IntersectionObserver((l) => (onStage = l[l.length - 1].isIntersecting)).observe(shell);
+  if (touch) {
+    let raf = 0;
+    const byScroll = (): void => {
+      raf = 0;
+      const mid = window.innerHeight * 0.55;
+      let best = -1;
+      let bestD = window.innerHeight * 0.22;
+      for (const r of rows) {
+        const b = r.getBoundingClientRect();
+        const d = Math.abs((b.top + b.bottom) / 2 - mid);
+        if (d < bestD) (bestD = d), (best = Number(r.dataset.ch));
+      }
+      light(best);
+    };
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (onStage && !raf) raf = requestAnimationFrame(byScroll);
       },
-      { threshold: 0.35 }
+      { passive: true }
     );
-    reveals.forEach((el) => io.observe(el));
   }
 </script>

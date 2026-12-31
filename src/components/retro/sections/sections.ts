@@ -14,5 +14,5 @@ export const RETRO_SECTIONS: readonly RetroSection[] = [
   { id: 'experience', label: 'Experience', menuLabel: 'Experience', stage: 'red giant' },
   { id: 'projects', label: 'Projects', menuLabel: 'Projects', stage: 'red supergiant' },
   { id: 'skills', label: 'Skills & Certifications', menuLabel: 'Skills & Certs', stage: 'wolf-rayet' },
-  { id: 'contact', label: 'Contact', menuLabel: 'Contact', stage: 'neutron star' },
+  { id: 'contact', label: 'Transmissions', menuLabel: 'Transmissions', stage: 'neutron star' },
 ];
